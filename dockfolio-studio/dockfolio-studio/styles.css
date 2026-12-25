@@ -1923,19 +1923,19 @@ body.edit-mode .edit-add-row {
   background: rgba(214, 231, 255, 0.35);
 }
 
-/* Desktop quick-add bar (visible inside hero in Edit Mode) */
+/* Desktop quick-add bar (visible inside hero in Edit Mode, clear of panels) */
 .hero-edit-bar {
   display: none;
   position: absolute;
-  top: 14px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 50;
+  top: 12px;
+  left: 16px;
+  transform: none;
+  z-index: 65;
   align-items: center;
-  gap: 6px;
-  padding: 6px 10px;
+  gap: 5px;
+  padding: 5px 9px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.94);
+  background: rgba(255, 255, 255, 0.96);
   border: 1px solid var(--line-strong);
   box-shadow: var(--shadow-md);
   white-space: nowrap;

@@ -262,63 +262,103 @@
     }
   }
 
-  /* ---------- Undo / Redo History Stack ---------- */
-  var undoStack = [];
-  var redoStack = [];
+  /* ---------- Persistent Undo / Redo History Stack ---------- */
+  var UNDO_KEY = 'dockfolio_studio_undo_v1';
+  var REDO_KEY = 'dockfolio_studio_redo_v1';
   var MAX_HISTORY = 40;
   var suppressHistory = false;
 
-  function recordUndoSnapshot() {
-    if (suppressHistory) return;
+  function readStack(key) {
+    try { var r = sessionStorage.getItem(key); return r ? JSON.parse(r) : []; } catch (e) { return []; }
+  }
+  function writeStack(key, arr) {
     try {
-      var prev = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
-      if (undoStack.length && undoStack[undoStack.length - 1] === prev) return;
-      undoStack.push(prev);
-      if (undoStack.length > MAX_HISTORY) undoStack.shift();
-      redoStack = [];
-    } catch (e) {}
+      while (arr.length > MAX_HISTORY) arr.shift();
+      sessionStorage.setItem(key, JSON.stringify(arr));
+    } catch (e) {
+      // If sessionStorage quota is tight (large uploaded images), keep fewer snapshots
+      try { sessionStorage.setItem(key, JSON.stringify(arr.slice(-8))); } catch (e2) {}
+    }
+  }
+  var undoStack = readStack(UNDO_KEY);
+  var redoStack = readStack(REDO_KEY);
+
+  function snapshotCurrentJson() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return raw;
+      return JSON.stringify(ensureTheme(deepClone(window.DEFAULT_PORTFOLIO_DATA || {})));
+    } catch (e) { return ''; }
+  }
+
+  function recordUndoSnapshot(explicitPrevJson) {
+    if (suppressHistory) return;
+    var prev = explicitPrevJson != null ? explicitPrevJson : snapshotCurrentJson();
+    if (!prev) return;
+    if (undoStack.length && undoStack[undoStack.length - 1] === prev) return;
+    undoStack.push(prev);
+    redoStack = [];
+    writeStack(UNDO_KEY, undoStack);
+    writeStack(REDO_KEY, redoStack);
+  }
+
+  function updateDockHistoryButtons() {
+    var u = document.getElementById('dock-undo');
+    var r = document.getElementById('dock-redo');
+    if (u) { u.disabled = !undoStack.length; u.title = undoStack.length ? 'Undo (' + undoStack.length + ')' : 'Nothing to undo'; }
+    if (r) { r.disabled = !redoStack.length; r.title = redoStack.length ? 'Redo (' + redoStack.length + ')' : 'Nothing to redo'; }
   }
 
   function performUndo() {
+    undoStack = readStack(UNDO_KEY);
     if (!undoStack.length) { showToast('nothing to undo'); return; }
     try {
-      var current = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
+      var current = snapshotCurrentJson();
       redoStack.push(current);
       var prev = undoStack.pop();
+      writeStack(UNDO_KEY, undoStack);
+      writeStack(REDO_KEY, redoStack);
       suppressHistory = true;
       localStorage.setItem(STORAGE_KEY, prev);
       suppressHistory = false;
       rerenderCurrentPage();
-      if (document.getElementById('ds-customize-drawer').classList.contains('open')) populateCustomizeDrawer();
+      var dr = document.getElementById('ds-customize-drawer');
+      if (dr && dr.classList.contains('open')) populateCustomizeDrawer();
+      updateDockHistoryButtons();
       showToast('undone ↩');
     } catch (e) { suppressHistory = false; }
   }
 
   function performRedo() {
+    redoStack = readStack(REDO_KEY);
     if (!redoStack.length) { showToast('nothing to redo'); return; }
     try {
-      var current = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
+      var current = snapshotCurrentJson();
       undoStack.push(current);
       var next = redoStack.pop();
+      writeStack(UNDO_KEY, undoStack);
+      writeStack(REDO_KEY, redoStack);
       suppressHistory = true;
       localStorage.setItem(STORAGE_KEY, next);
       suppressHistory = false;
       rerenderCurrentPage();
-      if (document.getElementById('ds-customize-drawer').classList.contains('open')) populateCustomizeDrawer();
+      var dr = document.getElementById('ds-customize-drawer');
+      if (dr && dr.classList.contains('open')) populateCustomizeDrawer();
+      updateDockHistoryButtons();
       showToast('redone ↪');
     } catch (e) { suppressHistory = false; }
   }
 
-  function saveData(data, silent) {
+  function saveData(data, silent, skipSnapshot) {
     try {
       data.schemaVersion = 2;
       var serialized = JSON.stringify(data);
-      var current = localStorage.getItem(STORAGE_KEY);
-      if (current !== serialized) {
-        recordUndoSnapshot();
+      var prevRaw = snapshotCurrentJson();
+      if (prevRaw !== serialized) {
+        if (!skipSnapshot) recordUndoSnapshot(prevRaw);
         localStorage.setItem(STORAGE_KEY, serialized);
       }
-      renderMasterDock();
+      updateDockHistoryButtons();
       if (!silent) showToast('saved ✓');
       return true;
     } catch (e) {
@@ -874,6 +914,17 @@
       '      <button type="button" class="add-pill" id="dr-add-block">+ text block</button>' +
       '    </div>' +
       '  </div>' +
+      '  <div class="drawer-group"><label>cover title style</label>' +
+      '    <label class="toggle-row" style="text-transform:none;font-size:12px;font-weight:500;color:var(--muted);padding:0 0 4px;"><span>title size</span><span id="ht-size-val">' + (t.heroTitleSize || 4.4) + 'rem</span></label>' +
+      '    <input type="range" id="drawer-ht-size" min="2" max="6.5" step="0.1" value="' + (t.heroTitleSize || 4.4) + '" style="width:100%;margin-bottom:8px;" />' +
+      '    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px;">' +
+      ['left', 'center', 'right'].map(function (al) { return '<button type="button" class="anim-opt-btn ' + ((t.heroAlign || 'center') === al ? 'active' : '') + '" data-halign="' + al + '">' + al + '</button>'; }).join('') +
+      '    </div>' +
+      '    <div class="color-chip-hex"><span>title color (hex)</span><div class="color-chip-hex-row">' +
+      '      <input type="color" id="drawer-ht-col" value="' + escapeHtml(t.heroTitleColor || t.ink || '#111111') + '" />' +
+      '      <input type="text" class="color-hex-input" id="drawer-ht-hex" value="' + escapeHtml(t.heroTitleColor || t.ink || '#111111') + '" maxlength="7" />' +
+      '    </div></div>' +
+      '  </div>' +
       '  <div class="drawer-group"><label>reset layout</label><button type="button" class="pill-btn secondary small" id="dr-reset-hero-pos" style="width:100%;">center hero text box</button></div>' +
       '  <div class="drawer-group"><label>open full dashboard</label><a class="pill-btn secondary small" href="admin.html" style="width:100%;">⊞ open master studio &amp; github</a></div>' +
       '</div>';
@@ -1050,6 +1101,41 @@
     document.getElementById('dr-add-toc').onclick = function () { quickAddTocChapter(); };
     document.getElementById('dr-add-video').onclick = function () { quickAddCustomBlock('video'); };
     document.getElementById('dr-add-shape').onclick = function () { quickAddCustomBlock('shape'); };
+    document.getElementById('drawer-ht-size').oninput = function () {
+      var val = parseFloat(this.value) || 4.4;
+      document.getElementById('ht-size-val').textContent = val + 'rem';
+      var h1 = document.querySelector('.hero-title');
+      if (h1) h1.style.fontSize = val + 'rem';
+    };
+    document.getElementById('drawer-ht-size').onchange = function () {
+      var latest = loadData(); latest.site.theme.heroTitleSize = parseFloat(this.value) || 4.4;
+      saveData(latest, true); showToast('title size saved ✓');
+    };
+    drawer.querySelectorAll('[data-halign]').forEach(function (btn) {
+      btn.onclick = function () {
+        var al = btn.getAttribute('data-halign'), latest = loadData();
+        latest.site.theme.heroAlign = al;
+        saveData(latest); rerenderCurrentPage(); populateCustomizeDrawer();
+        showToast('title aligned ' + al + ' ✓');
+      };
+    });
+    var htCol = document.getElementById('drawer-ht-col'), htHex = document.getElementById('drawer-ht-hex');
+    if (htCol && htHex) {
+      htCol.oninput = function () {
+        htHex.value = htCol.value;
+        var h1 = document.querySelector('.hero-title'); if (h1) h1.style.color = htCol.value;
+      };
+      htCol.onchange = function () {
+        var latest = loadData(); latest.site.theme.heroTitleColor = htCol.value; saveData(latest, true);
+      };
+      htHex.oninput = function () {
+        var v = htHex.value.trim(); if (v && v[0] !== '#') v = '#' + v;
+        if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+        htCol.value = v;
+        var h1 = document.querySelector('.hero-title'); if (h1) h1.style.color = v;
+        var latest = loadData(); latest.site.theme.heroTitleColor = v; saveData(latest, true);
+      };
+    }
     document.getElementById('dr-reset-hero-pos').onclick = function () {
       var latest = loadData(); latest.site.heroOffset = { x: 0, y: 0 };
       saveData(latest); rerenderCurrentPage(); showToast('hero text box centered ✓');
@@ -1367,8 +1453,20 @@
       (ghReady ? '<button type="button" class="dock-btn save" id="dock-publish-gh">↑ publish</button>' : '<button type="button" class="dock-btn save" id="dock-export-js">↓ save</button>') +
       '<button type="button" class="dock-btn" id="dock-lock">🔒</button>';
     document.getElementById('dock-toggle-edit').onclick = function () { setLiveEdit(!isLiveEditOn()); };
-    document.getElementById('dock-undo').onclick = performUndo;
-    document.getElementById('dock-redo').onclick = performRedo;
+    var undoBtn = document.getElementById('dock-undo');
+    var redoBtn = document.getElementById('dock-redo');
+    // Prevent mousedown from stealing focus before click completes on Undo/Redo!
+    undoBtn.onmousedown = function (e) { e.preventDefault(); };
+    redoBtn.onmousedown = function (e) { e.preventDefault(); };
+    undoBtn.onclick = function () {
+      if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+      performUndo();
+    };
+    redoBtn.onclick = function () {
+      if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+      performRedo();
+    };
+    updateDockHistoryButtons();
     document.getElementById('dock-customize').onclick = function () {
       var d = document.getElementById('ds-customize-drawer');
       if (d && d.classList.contains('open')) closeCustomizeDrawer(); else openCustomizeDrawer();
@@ -1928,7 +2026,15 @@
     }).join('');
 
     var heroOff = s.heroOffset || { x: 0, y: 0 };
-    var heroCenterStyle = (heroOff.x || heroOff.y) ? ' style="transform:translate(' + (Number(heroOff.x) || 0) + 'px,' + (Number(heroOff.y) || 0) + 'px);"' : '';
+    var ht = (s && s.theme) || {};
+    var heroAlign = ht.heroAlign || 'center';
+    var heroCenterStyles = [];
+    if (heroOff.x || heroOff.y) heroCenterStyles.push('transform:translate(' + (Number(heroOff.x) || 0) + 'px,' + (Number(heroOff.y) || 0) + 'px)');
+    heroCenterStyles.push('text-align:' + heroAlign);
+    var heroCenterStyle = ' style="' + heroCenterStyles.join(';') + ';"';
+    var heroTitleStyle = ' style="' + (ht.heroTitleSize ? 'font-size:' + ht.heroTitleSize + 'rem;' : '') + (ht.heroTitleColor ? 'color:' + escapeHtml(ht.heroTitleColor) + ';' : '') + '"';
+    var heroSubAlign = heroAlign === 'left' ? ' style="margin-left:0;"' : (heroAlign === 'right' ? ' style="margin-right:0;"' : '');
+    var heroBtnAlign = heroAlign === 'left' ? ' style="justify-content:flex-start;"' : (heroAlign === 'right' ? ' style="justify-content:flex-end;"' : '');
     var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
     var worksMarkup = renderWorksCollectionHtml(data.projects || [], data.projects || [], workLayout);
     root.innerHTML =
@@ -1940,11 +2046,11 @@
       '    <button type="button" class="drag-move-handle hero-move-handle" id="hero-move-handle" title="Drag to move hero text box">⠿ move title box</button>' +
       '    <div class="figma-selection"><span class="figma-handle tl"></span><span class="figma-handle tr"></span><span class="figma-handle bl"></span><span class="figma-handle br"></span>' +
       '      <span class="figma-role-pill" data-edit="site.role">' + escapeHtml(s.role) + '</span>' +
-      '      <h1 class="hero-title" data-edit="site.brand">' + escapeHtml(s.brand) + '</h1>' +
+      '      <h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + escapeHtml(s.brand) + '</h1>' +
       '      <span class="figma-cursor-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="#111" stroke="#fff" stroke-width="1.5"><path d="M5 3l14 8-6 2-3 6z"/></svg><span class="figma-cursor-label" data-edit="site.cursorLabel">' + escapeHtml(s.cursorLabel) + '</span></span>' +
       '    </div>' +
-      '    <p class="hero-subtitle" data-edit="site.heroSubtitle">' + escapeHtml(s.heroSubtitle) + '</p>' +
-      '    <div class="btn-row"><a class="pill-btn primary" href="#contents" data-edit="site.heroPrimaryCta">' + escapeHtml(s.heroPrimaryCta) + '</a><a class="pill-btn secondary" href="#work" data-edit="site.heroSecondaryCta">' + escapeHtml(s.heroSecondaryCta) + '</a></div>' +
+      '    <p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + escapeHtml(s.heroSubtitle) + '</p>' +
+      '    <div class="btn-row"' + heroBtnAlign + '><a class="pill-btn primary" href="#contents" data-edit="site.heroPrimaryCta">' + escapeHtml(s.heroPrimaryCta) + '</a><a class="pill-btn secondary" href="#work" data-edit="site.heroSecondaryCta">' + escapeHtml(s.heroSecondaryCta) + '</a></div>' +
       '    <div class="hero-hint">tip: drag desktop cards around · click any folder to open that page</div>' +
       '  </div>' +
       '  <div class="mobile-hero-collage">' +
@@ -2182,8 +2288,12 @@
 
   document.addEventListener('DOMContentLoaded', rerenderCurrentPage);
 
+  /* Expose tiny API for admin.html */
   window.DockfolioStudio = {
     loadData: loadData, saveData: saveData, resetData: resetData, applyTheme: applyTheme,
+    performUndo: performUndo, performRedo: performRedo,
+    getUndoCount: function () { return readStack(UNDO_KEY).length; },
+    getRedoCount: function () { return readStack(REDO_KEY).length; },
     isUnlocked: isUnlocked, unlockSession: unlockSession, lockSession: lockSession,
     setLiveEdit: setLiveEdit, updateMasterPassword: updateMasterPassword,
     downloadDataJs: downloadDataJs, downloadJsonBackup: downloadJsonBackup,
