@@ -696,6 +696,24 @@
       '</div>';
   }
 
+  function renderFooterShapeSvg(mode, c1, c2, c3) {
+    var grad = '<defs><linearGradient id="dsFbg" x1="0" y1="0" x2="0" y2="1">' +
+      '<stop offset="0%" stop-color="' + escapeHtml(c1) + '" stop-opacity="0.92"/>' +
+      '<stop offset="52%" stop-color="' + escapeHtml(c2) + '" stop-opacity="0.95"/>' +
+      '<stop offset="100%" stop-color="' + escapeHtml(c3) + '" stop-opacity="1"/>' +
+      '</linearGradient></defs>';
+    var shapes = {
+      steps: '<polygon fill="url(#dsFbg)" points="0,156 100,156 100,124 200,124 200,92 300,92 300,60 400,60 400,36 600,36 600,60 700,60 700,92 800,92 800,124 900,124 900,156 1000,156 1000,200 0,200"/>',
+      wave: '<path fill="url(#dsFbg)" d="M0,120 C180,40 340,170 520,100 C700,30 860,150 1000,85 L1000,200 L0,200 Z"/>',
+      arc: '<path fill="url(#dsFbg)" d="M0,180 Q500,-10 1000,180 L1000,200 L0,200 Z"/>',
+      peaks: '<polygon fill="url(#dsFbg)" points="0,190 120,95 260,155 420,55 560,130 700,38 850,125 1000,72 1000,200 0,200"/>',
+      zigzag: '<polygon fill="url(#dsFbg)" points="0,150 83,95 166,150 250,95 333,150 416,95 500,150 583,95 666,150 750,95 833,150 916,95 1000,150 1000,200 0,200"/>',
+      smooth: '<rect x="0" y="24" width="1000" height="176" fill="url(#dsFbg)"/>',
+      solid: '<rect x="0" y="0" width="1000" height="200" fill="' + escapeHtml(c3) + '"/>'
+    };
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 200" preserveAspectRatio="none">' + grad + (shapes[mode] || shapes.steps) + '</svg>';
+  }
+
   function renderChrome() {
     var data = loadData(), site = data.site, page = currentPage(), unlocked = isUnlocked();
     var headerHost = document.getElementById('site-header');
@@ -755,13 +773,10 @@
 
       var bgMarkup = '';
       if (fMode === 'image' && fbg.imageUrl) {
-        bgMarkup = '<div class="rainbow-glow-wrap"><img class="rainbow-glow-img" src="' + escapeHtml(fbg.imageUrl) + '" alt="" style="opacity:' + (fbg.opacity != null ? fbg.opacity : 0.9) + ';" /></div>';
-      } else if (fMode === 'solid') {
-        bgMarkup = '<div class="rainbow-glow-wrap" style="background:' + escapeHtml(c3) + ';height:' + fHeight + 'px;top:auto;"></div>';
-      } else if (fMode === 'smooth') {
-        bgMarkup = '<div class="rainbow-glow-wrap"><div style="position:absolute;left:-6%;right:-6%;bottom:-20px;height:' + fHeight + 'px;background:linear-gradient(180deg, transparent 0%, ' + escapeHtml(c1) + ' 32%, ' + escapeHtml(c2) + ' 62%, ' + escapeHtml(c3) + ' 100%);filter:blur(' + fBlur + 'px);opacity:0.9;"></div></div>';
-      } else if (fMode === 'steps') {
-        bgMarkup = '<div class="rainbow-glow-wrap"><div class="rainbow-glow" style="height:' + fHeight + 'px;filter:blur(' + fBlur + 'px);background:linear-gradient(180deg, transparent 0%, ' + escapeHtml(c1) + ' 26%, ' + escapeHtml(c2) + ' 54%, ' + escapeHtml(c3) + ' 88%, ' + escapeHtml(c3) + ' 100%);"></div></div>';
+        bgMarkup = '<div class="rainbow-glow-wrap" id="footer-bg-click" title="Click to edit footer background"><img class="rainbow-glow-img" src="' + escapeHtml(fbg.imageUrl) + '" alt="" style="opacity:' + (fbg.opacity != null ? fbg.opacity : 0.9) + ';" /></div>';
+      } else if (fMode !== 'none') {
+        var blurPx = fMode === 'solid' ? 0 : fBlur;
+        bgMarkup = '<div class="rainbow-glow-wrap" id="footer-bg-click" title="Click to edit footer background"><div class="rainbow-glow-blur-layer" style="height:' + fHeight + 'px;filter:blur(' + blurPx + 'px);">' + renderFooterShapeSvg(fMode, c1, c2, c3) + '</div></div>';
       }
 
       footerHost.innerHTML =
@@ -782,6 +797,8 @@
         if (isUnlocked()) openCustomizeDrawer();
         else openLoginModal();
       });
+      var fBgClick = document.getElementById('footer-bg-click');
+      if (fBgClick) fBgClick.onclick = function () { if (isLiveEditOn()) openFooterBgInspector(); };
       var fEditBtn = document.getElementById('footer-bg-edit-btn');
       if (fEditBtn) fEditBtn.onclick = openFooterBgInspector;
       var fRemBtn = document.getElementById('footer-bg-remove-btn');
@@ -789,14 +806,14 @@
         var latest = loadData();
         latest.site.theme.rainbowFooter = false;
         latest.site.theme.footerBg = Object.assign({}, latest.site.theme.footerBg || {}, { mode: 'none' });
-        saveData(latest); applyTheme(latest); renderChrome(); showToast('footer background removed ✓');
+        saveData(latest); applyTheme(latest); renderChrome(); applyInlineEditAttributes(); showToast('footer background removed ✓');
       };
       var fResBtn = document.getElementById('footer-bg-restore-btn');
       if (fResBtn) fResBtn.onclick = function () {
         var latest = loadData();
         latest.site.theme.rainbowFooter = true;
         latest.site.theme.footerBg = Object.assign({}, latest.site.theme.footerBg || {}, { mode: 'steps' });
-        saveData(latest); applyTheme(latest); renderChrome(); showToast('footer background restored ✓');
+        saveData(latest); applyTheme(latest); renderChrome(); applyInlineEditAttributes(); showToast('footer background restored ✓');
       };
     }
     var oldFab = document.getElementById('ds-key-fab');
@@ -813,18 +830,25 @@
     var curMode = t.rainbowFooter === false ? 'none' : (fbg.mode || 'steps');
     var modal = document.createElement('div');
     modal.id = 'ds-inspector-modal'; modal.className = 'modal-backdrop open';
+    var footerShapeOpts = [
+      { id: 'steps', label: 'staircase' },
+      { id: 'wave', label: 'wave' },
+      { id: 'arc', label: 'arch / dome' },
+      { id: 'peaks', label: 'peaks' },
+      { id: 'zigzag', label: 'zigzag' },
+      { id: 'smooth', label: 'gradient' },
+      { id: 'solid', label: 'solid color' },
+      { id: 'image', label: 'image' },
+      { id: 'none', label: 'none (hide)' }
+    ];
     modal.innerHTML =
       '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="fb-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">edit-footer-background.app</div><div></div></div>' +
       '<form class="form-body" id="fb-form">' +
-      '  <div class="field"><label>background style</label><select id="fb-mode">' +
-      '    <option value="steps" ' + (curMode === 'steps' ? 'selected' : '') + '>stepped rainbow gradient</option>' +
-      '    <option value="smooth" ' + (curMode === 'smooth' ? 'selected' : '') + '>smooth soft gradient</option>' +
-      '    <option value="solid" ' + (curMode === 'solid' ? 'selected' : '') + '>solid color band</option>' +
-      '    <option value="image" ' + (curMode === 'image' ? 'selected' : '') + '>custom uploaded image</option>' +
-      '    <option value="none" ' + (curMode === 'none' ? 'selected' : '') + '>none (remove background)</option>' +
-      '  </select></div>' +
+      '  <div class="field"><label>choose shape / background style</label><div class="footer-shape-grid">' +
+      footerShapeOpts.map(function (so) { return '<button type="button" class="footer-shape-opt ' + (curMode === so.id ? 'active' : '') + '" data-fshape="' + so.id + '">' + so.label + '</button>'; }).join('') +
+      '  </div><input type="hidden" id="fb-mode" value="' + escapeHtml(curMode) + '" /></div>' +
       '  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
-      '    <button type="button" class="pill-btn secondary small" id="fb-upload-img">upload footer image</button>' +
+      '    <button type="button" class="pill-btn primary small" id="fb-upload-img">upload background image</button>' +
       (fbg.imageUrl ? '<button type="button" class="pill-btn danger small" id="fb-clear-img">remove image</button>' : '') +
       '  </div>' +
       '  <div class="admin-grid-2" style="grid-template-columns:1fr 1fr 1fr;">' +
@@ -848,6 +872,19 @@
     document.body.appendChild(modal);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
     document.getElementById('fb-close').onclick = function () { modal.remove(); };
+    modal.querySelectorAll('[data-fshape]').forEach(function (btn) {
+      btn.onclick = function () {
+        var m = btn.getAttribute('data-fshape');
+        document.getElementById('fb-mode').value = m;
+        modal.querySelectorAll('[data-fshape]').forEach(function (x) { x.classList.remove('active'); });
+        btn.classList.add('active');
+        // Live preview immediately!
+        var d = loadData();
+        d.site.theme.rainbowFooter = m !== 'none';
+        d.site.theme.footerBg = Object.assign({}, d.site.theme.footerBg || {}, { mode: m });
+        saveData(d, true); applyTheme(d); renderChrome(); applyInlineEditAttributes();
+      };
+    });
     document.getElementById('fb-height').oninput = function () { document.getElementById('fb-h-val').textContent = this.value; };
     document.getElementById('fb-blur').oninput = function () { document.getElementById('fb-b-val').textContent = this.value; };
     var tcp = document.getElementById('fb-tc-p'), tch = document.getElementById('fb-tc-h');
@@ -858,26 +895,26 @@
         var d = loadData();
         d.site.theme.rainbowFooter = true;
         d.site.theme.footerBg = Object.assign({}, d.site.theme.footerBg || {}, { mode: 'image', imageUrl: dataUrl });
-        saveData(d); applyTheme(d); renderChrome(); modal.remove(); showToast('footer image uploaded ✓');
+        saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer image uploaded ✓');
       }, 1400);
     };
     var clr = document.getElementById('fb-clear-img');
     if (clr) clr.onclick = function () {
       var d = loadData();
       if (d.site.theme.footerBg) { d.site.theme.footerBg.imageUrl = ''; d.site.theme.footerBg.mode = 'steps'; }
-      saveData(d); renderChrome(); modal.remove(); showToast('footer image removed');
+      saveData(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer image removed');
     };
     document.getElementById('fb-remove').onclick = function () {
       var d = loadData();
       d.site.theme.rainbowFooter = false;
       d.site.theme.footerBg = Object.assign({}, d.site.theme.footerBg || {}, { mode: 'none' });
-      saveData(d); applyTheme(d); renderChrome(); modal.remove(); showToast('footer background removed ✓');
+      saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer background removed ✓');
     };
     document.getElementById('fb-reset').onclick = function () {
       var d = loadData();
       d.site.theme.rainbowFooter = true;
       d.site.theme.footerBg = { mode: 'steps', c1: '#ff00d4', c2: '#ff7700', c3: '#1976ff', height: 200, blur: 22, textColor: '', imageUrl: '' };
-      saveData(d); applyTheme(d); renderChrome(); modal.remove(); showToast('footer rainbow reset ✓');
+      saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer rainbow reset ✓');
     };
     document.getElementById('fb-form').onsubmit = function (e) {
       e.preventDefault();
@@ -894,7 +931,7 @@
         blur: Number(document.getElementById('fb-blur').value),
         textColor: /^#?[0-9a-fA-F]{6}$/.test(txtHex) ? (txtHex[0] === '#' ? txtHex : '#' + txtHex) : ''
       });
-      saveData(d); applyTheme(d); renderChrome(); modal.remove(); showToast('footer background saved ✓');
+      saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer background saved ✓');
     };
   }
 
@@ -1024,6 +1061,7 @@
       '  <div class="drawer-group"><label>effects</label>' +
       '    <label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>dot-grid background</span><input type="checkbox" id="drawer-dots" ' + (t.dotGrid !== false ? 'checked' : '') + ' /></label>' +
       '    <label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>rainbow footer glow</span><input type="checkbox" id="drawer-rainbow" ' + (t.rainbowFooter !== false ? 'checked' : '') + ' /></label>' +
+      '    <button type="button" class="pill-btn secondary small" id="drawer-edit-footer-bg" style="width:100%;margin-top:4px;">✎ edit / remove footer bg</button>' +
       '  </div>' +
       '  <div class="drawer-group"><label>works motion layout</label>' +
       '    <div class="anim-picker-grid">' + WORK_LAYOUTS.map(function (wl) { return '<button type="button" class="anim-opt-btn ' + ((t.workLayout || 'stack') === wl.id ? 'active' : '') + '" data-wlayout="' + wl.id + '">' + wl.label + '</button>'; }).join('') + '</div>' +
@@ -1179,7 +1217,10 @@
     document.getElementById('drawer-rainbow').onchange = function () {
       var latest = loadData(); latest.site.theme.rainbowFooter = this.checked;
       latest.site.theme.footerBg = Object.assign({}, latest.site.theme.footerBg || {}, { mode: this.checked ? (latest.site.theme.footerBg && latest.site.theme.footerBg.mode !== 'none' ? latest.site.theme.footerBg.mode : 'steps') : 'none' });
-      applyTheme(latest); saveData(latest); renderChrome();
+      applyTheme(latest); saveData(latest); renderChrome(); applyInlineEditAttributes();
+    };
+    document.getElementById('drawer-edit-footer-bg').onclick = function () {
+      closeCustomizeDrawer(); openFooterBgInspector();
     };
     drawer.querySelectorAll('[data-wlayout]').forEach(function (btn) {
       btn.onclick = function () {
@@ -1277,8 +1318,11 @@
       };
     }
     document.getElementById('dr-reset-hero-pos').onclick = function () {
-      var latest = loadData(); latest.site.heroOffset = { x: 0, y: 0 };
-      saveData(latest); rerenderCurrentPage(); showToast('hero text box centered ✓');
+      var latest = loadData();
+      latest.site.heroOffset = { x: 0, y: 0 };
+      latest.site.heroOffsets = {};
+      latest.site.heroHidden = {};
+      saveData(latest); rerenderCurrentPage(); showToast('all hero items centered & restored ✓');
     };
     document.getElementById('dr-add-block').onclick = function () { quickAddCustomBlock('heading'); };
   }
@@ -1772,25 +1816,39 @@
       persistRichEl(activeEditEl());
     };
 
-    function updateBarPosition() {
+    function updateBarPosition(forceForFocus) {
       if (!isLiveEditOn()) { bar.classList.remove('open'); return; }
       var sel = window.getSelection();
-      if (!sel || sel.isCollapsed || !sel.toString().trim()) { bar.classList.remove('open'); return; }
       var el = activeEditEl();
+      if (!el && document.activeElement && document.activeElement.hasAttribute && document.activeElement.hasAttribute('data-edit')) {
+        el = document.activeElement;
+      }
+      var hasSelection = sel && !sel.isCollapsed && sel.toString().trim().length > 0;
       if (!el) { bar.classList.remove('open'); return; }
-      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!hasSelection && !forceForFocus && document.activeElement !== el) { bar.classList.remove('open'); return; }
+      var rect = hasSelection ? sel.getRangeAt(0).getBoundingClientRect() : el.getBoundingClientRect();
       if (!rect || (!rect.width && !rect.height)) { bar.classList.remove('open'); return; }
-      saveRange();
+      if (hasSelection) saveRange();
       bar.classList.add('open');
-      var top = Math.max(48, rect.top - bar.offsetHeight - 10);
+      var top = Math.max(48, rect.top - bar.offsetHeight - 14);
       var left = Math.max(12, Math.min(window.innerWidth - bar.offsetWidth - 12, rect.left + rect.width / 2 - bar.offsetWidth / 2));
       bar.style.top = top + 'px';
       bar.style.left = left + 'px';
     }
 
-    document.addEventListener('selectionchange', updateBarPosition);
-    document.addEventListener('mouseup', function () { setTimeout(updateBarPosition, 10); });
-    document.addEventListener('keyup', function () { setTimeout(updateBarPosition, 10); });
+    document.addEventListener('selectionchange', function () { updateBarPosition(false); });
+    document.addEventListener('mouseup', function () { setTimeout(function () { updateBarPosition(false); }, 10); });
+    document.addEventListener('keyup', function () { setTimeout(function () { updateBarPosition(false); }, 10); });
+    document.addEventListener('focusin', function (e) {
+      if (e.target && e.target.closest && e.target.closest('[data-edit]')) {
+        setTimeout(function () { updateBarPosition(true); }, 20);
+      }
+    });
+    document.addEventListener('mousedown', function (e) {
+      if (!e.target.closest('#ds-richtext-bar') && !e.target.closest('[data-edit]')) {
+        bar.classList.remove('open');
+      }
+    });
     return bar;
   }
 
@@ -2305,22 +2363,40 @@
     var heroTitleStyle = ' style="' + (ht.heroTitleSize ? 'font-size:' + ht.heroTitleSize + 'rem;' : '') + (ht.heroTitleColor ? 'color:' + escapeHtml(ht.heroTitleColor) + ';' : '') + '"';
     var heroSubAlign = heroAlign === 'left' ? ' style="margin-left:0;"' : (heroAlign === 'right' ? ' style="margin-right:0;"' : '');
     var heroBtnAlign = heroAlign === 'left' ? ' style="justify-content:flex-start;"' : (heroAlign === 'right' ? ' style="justify-content:flex-end;"' : '');
+    var hidden = s.heroHidden || {};
+    var offsets = s.heroOffsets || {};
+    function pieceStyle(key) {
+      var o = offsets[key] || { x: 0, y: 0 };
+      return (o.x || o.y) ? ' style="transform:translate(' + (Number(o.x) || 0) + 'px,' + (Number(o.y) || 0) + 'px);"' : '';
+    }
+    function pieceBar(key, label) {
+      return '<div class="hero-piece-bar">' +
+        '<button type="button" class="chip-btn hero-piece-drag" data-hpiece-drag="' + key + '" title="Drag ' + label + '">⠿ ' + label + '</button>' +
+        '<button type="button" class="chip-btn del" data-hpiece-del="' + key + '" title="Remove ' + label + '">×</button>' +
+        '</div>';
+    }
+    var richTitle = /<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.brand || '')) && !/<script|on\w+=/i.test(String(s.brand || '')) ? s.brand : escapeHtml(s.brand);
+    var richSub = /<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.heroSubtitle || '')) && !/<script|on\w+=/i.test(String(s.heroSubtitle || '')) ? s.heroSubtitle : escapeHtml(s.heroSubtitle);
+    var heroPiecesHtml =
+      (!hidden.role ? '<div class="hero-piece" data-hpiece="role"' + pieceStyle('role') + '>' + pieceBar('role', 'badge') + '<span class="figma-role-pill" data-edit="site.role">' + escapeHtml(s.role) + '</span></div>' : '') +
+      (!hidden.title ? '<div class="hero-piece" data-hpiece="title"' + pieceStyle('title') + '>' + pieceBar('title', 'title') + '<div class="figma-selection"><span class="figma-handle tl"></span><span class="figma-handle tr"></span><span class="figma-handle bl"></span><span class="figma-handle br"></span><h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + richTitle + '</h1></div></div>' : '') +
+      (!hidden.cursor ? '<div class="hero-piece" data-hpiece="cursor"' + pieceStyle('cursor') + '>' + pieceBar('cursor', 'tag') + '<span class="figma-cursor-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="#111" stroke="#fff" stroke-width="1.5"><path d="M5 3l14 8-6 2-3 6z"/></svg><span class="figma-cursor-label" data-edit="site.cursorLabel">' + escapeHtml(s.cursorLabel) + '</span></span></div>' : '') +
+      (!hidden.subtitle ? '<div class="hero-piece" data-hpiece="subtitle"' + pieceStyle('subtitle') + '>' + pieceBar('subtitle', 'text') + '<p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + richSub + '</p></div>' : '');
+
+    var hiddenKeys = ['role', 'title', 'cursor', 'subtitle'].filter(function (k) { return hidden[k]; });
+    var restoreBtns = hiddenKeys.map(function (k) {
+      return '<button type="button" class="add-pill hero-restore-btn" data-hpiece-restore="' + k + '">+ ' + k + '</button>';
+    }).join('');
+
     var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
     var worksMarkup = renderWorksCollectionHtml(data.projects || [], data.projects || [], workLayout);
     root.innerHTML =
       '<section class="hero-canvas dot-grid" id="top">' +
       buildBgWorksMotion(data, 'cover') +
-      '  <div class="hero-edit-bar"><span style="font-size:11.5px;color:var(--muted);font-weight:600;">add:</span><button type="button" class="add-pill" data-add-desk="window">+ window</button><button type="button" class="add-pill" data-add-desk="folder">+ folder</button><button type="button" class="add-pill" data-add-desk="sticker">+ sticker</button><button type="button" class="add-pill" data-add-desk="swatch">+ swatch</button><button type="button" class="add-pill" data-add-desk="shape">+ shape</button></div>' +
+      '  <div class="hero-edit-bar"><span style="font-size:11.5px;color:var(--muted);font-weight:600;">add:</span><button type="button" class="add-pill" data-add-desk="window">+ window</button><button type="button" class="add-pill" data-add-desk="folder">+ folder</button><button type="button" class="add-pill" data-add-desk="sticker">+ sticker</button><button type="button" class="add-pill" data-add-desk="swatch">+ swatch</button><button type="button" class="add-pill" data-add-desk="shape">+ shape</button>' + restoreBtns + '</div>' +
       itemsHtml +
       '  <div class="hero-center" id="hero-center-box"' + heroCenterStyle + '>' +
-      '    <button type="button" class="drag-move-handle hero-move-handle" id="hero-move-handle" title="Drag to move hero text box">⠿ move title box</button>' +
-      '    <div class="figma-selection"><span class="figma-handle tl"></span><span class="figma-handle tr"></span><span class="figma-handle bl"></span><span class="figma-handle br"></span>' +
-      '      <span class="figma-role-pill" data-edit="site.role">' + escapeHtml(s.role) + '</span>' +
-      '      <h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + (/<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.brand || '')) && !/<script|on\w+=/i.test(String(s.brand || '')) ? s.brand : escapeHtml(s.brand)) + '</h1>' +
-      '      <span class="figma-cursor-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="#111" stroke="#fff" stroke-width="1.5"><path d="M5 3l14 8-6 2-3 6z"/></svg><span class="figma-cursor-label" data-edit="site.cursorLabel">' + escapeHtml(s.cursorLabel) + '</span></span>' +
-      '    </div>' +
-      '    <p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + (/<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.heroSubtitle || '')) && !/<script|on\w+=/i.test(String(s.heroSubtitle || '')) ? s.heroSubtitle : escapeHtml(s.heroSubtitle)) + '</p>' +
-      '    <div class="hero-hint">tip: drag desktop cards around · click any folder to open that page</div>' +
+      heroPiecesHtml +
       '  </div>' +
       '  <div class="mobile-hero-collage">' +
       (data.desktopItems || []).filter(function (x) { return x.type === 'window'; }).slice(0, 4).map(function (w) {
@@ -2338,10 +2414,58 @@
       contactCtaHtml(data, false);
 
     attachDragHandlers(root.querySelector('.hero-canvas'));
-    bindHeroCenterDrag();
+    bindHeroPieceControls(root);
     bindCustomBlockDrags(root);
     bindCarouselControls(root);
     bindInteractiveControls(root);
+  }
+
+  function bindHeroPieceControls(scope) {
+    scope.querySelectorAll('[data-hpiece-del]').forEach(function (btn) {
+      btn.onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var key = btn.getAttribute('data-hpiece-del'), data = loadData();
+        data.site.heroHidden = data.site.heroHidden || {};
+        data.site.heroHidden[key] = true;
+        saveData(data, true); rerenderCurrentPage(); showToast('removed ' + key + ' (use + ' + key + ' to restore)');
+      };
+    });
+    scope.querySelectorAll('[data-hpiece-restore]').forEach(function (btn) {
+      btn.onclick = function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var key = btn.getAttribute('data-hpiece-restore'), data = loadData();
+        data.site.heroHidden = data.site.heroHidden || {};
+        delete data.site.heroHidden[key];
+        saveData(data, true); rerenderCurrentPage(); showToast('restored ' + key + ' ✓');
+      };
+    });
+    scope.querySelectorAll('[data-hpiece-drag]').forEach(function (handle) {
+      var key = handle.getAttribute('data-hpiece-drag');
+      var piece = handle.closest('.hero-piece');
+      if (!piece) return;
+      var dragging = false, startX = 0, startY = 0, baseX = 0, baseY = 0;
+      handle.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var data = loadData(), off = (data.site.heroOffsets && data.site.heroOffsets[key]) || { x: 0, y: 0 };
+        dragging = true; startX = e.clientX; startY = e.clientY;
+        baseX = Number(off.x) || 0; baseY = Number(off.y) || 0;
+        handle.setPointerCapture(e.pointerId);
+      });
+      handle.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        var nx = Math.round(baseX + (e.clientX - startX));
+        var ny = Math.round(baseY + (e.clientY - startY));
+        piece.style.transform = 'translate(' + nx + 'px,' + ny + 'px)';
+      });
+      handle.addEventListener('pointerup', function (e) {
+        if (!dragging) return;
+        dragging = false; handle.releasePointerCapture(e.pointerId);
+        var data = loadData();
+        data.site.heroOffsets = data.site.heroOffsets || {};
+        data.site.heroOffsets[key] = { x: Math.round(baseX + (e.clientX - startX)), y: Math.round(baseY + (e.clientY - startY)) };
+        saveData(data, true); showToast(key + ' moved ✓');
+      });
+    });
   }
 
   function bindHeroCenterDrag() {
