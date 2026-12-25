@@ -279,6 +279,10 @@
       }
     ],
     about: {
+      badge: 'about me',
+      pageTitle: 'a little bit about me',
+      timelineHeading: 'timeline & background',
+      timelineSubtitle: 'places i’ve learned, designed, and built things.',
       heading: "hi, i'm alex. welcome to my portfolio.",
       photoFilename: 'photo-booth-001.jpg',
       photo: portraitArt('#edf2fb', '#d6e7ff', '#2b7bf4', 'alex rivera', 'click to upload photo in edit mode'),
@@ -304,6 +308,8 @@
       ]
     },
     contents: {
+      badge: 'index · works',
+      pageBadge: 'index · navigation',
       heading: 'table of contents',
       intro: 'a clean numbered index of every work in this portfolio.',
       statusText: '4 works · editable in master studio',
@@ -346,6 +352,13 @@
           link: 'project.html?slug=monograph'
         }
       ]
+    },
+    worksPage: {
+      badge: 'archive · works',
+      pageBadge: 'archive · works',
+      heading: 'selected works',
+      subtitle: 'hover any work in edit mode to duplicate, reorder, edit or delete.',
+      pageSubtitle: 'browse case studies by category, or edit/duplicate right in place.'
     },
     projects: [
       {

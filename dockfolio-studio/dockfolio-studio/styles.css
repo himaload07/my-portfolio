@@ -3276,3 +3276,56 @@ body.edit-mode .hero-center {
   height: 100%;
   display: block;
 }
+
+/* Custom Saved Color Presets Row */
+.save-preset-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.save-preset-row input {
+  flex: 1;
+  min-width: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  padding: 6px 9px;
+  font-size: 12px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.save-preset-row input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
+
+.preset-btn-wrap {
+  position: relative;
+  display: flex;
+}
+
+.preset-btn-wrap .preset-btn {
+  width: 100%;
+  padding-right: 22px;
+}
+
+.preset-del-x {
+  position: absolute;
+  top: 50%;
+  right: 5px;
+  transform: translateY(-50%);
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+}
+
+.preset-del-x:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.1);
+}

@@ -199,6 +199,13 @@
       accentYellow: data.site.accentYellow || defaults.accentYellow
     }, data.site.theme || {});
     data.customBlocks = Array.isArray(data.customBlocks) ? data.customBlocks : [];
+    data.worksPage = Object.assign({
+      badge: 'archive · works',
+      pageBadge: 'archive · works',
+      heading: 'selected works',
+      subtitle: 'hover any work in edit mode to duplicate, reorder, edit or delete.',
+      pageSubtitle: 'browse case studies by category, or edit/duplicate right in place.'
+    }, data.worksPage || {});
     return data;
   }
 
@@ -990,6 +997,16 @@
         '<span class="preset-dots"><span style="background:' + p.bg + ';"></span><span style="background:' + p.accentBlue + ';"></span><span style="background:' + p.accentYellow + ';"></span></span>' +
         escapeHtml(p.name) + '</button>';
     }).join('');
+    var customPresets = Array.isArray(data.site.customPresets) ? data.site.customPresets : [];
+    var customPresetBtns = customPresets.map(function (cp, ci) {
+      var key = 'cp-' + (cp.id || ci);
+      return '<div class="preset-btn-wrap">' +
+        '<button type="button" class="preset-btn ' + (t.preset === key ? 'active' : '') + '" data-cpreset="' + ci + '">' +
+        '<span class="preset-dots"><span style="background:' + escapeHtml(cp.bg) + ';"></span><span style="background:' + escapeHtml(cp.accentBlue) + ';"></span><span style="background:' + escapeHtml(cp.accentYellow) + ';"></span></span>' +
+        escapeHtml(cp.name) + '</button>' +
+        '<button type="button" class="preset-del-x" data-cpreset-del="' + ci + '" title="Delete preset">×</button>' +
+        '</div>';
+    }).join('');
     var fontBtns = Object.keys(FONT_STACKS).map(function (fk) {
       return '<button type="button" class="font-btn ' + (t.fontFamily === fk ? 'active' : '') + '" data-font="' + fk + '" style="font-family:' + FONT_STACKS[fk] + ';">' + fk + '</button>';
     }).join('');
@@ -1015,7 +1032,7 @@
       }).join('') + '</div>' +
       '    <label class="toggle-row" style="text-transform:none;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;"><span>also switch colors to match</span><input type="checkbox" id="drawer-fx-colors" checked /></label>' +
       '  </div>' +
-      '  <div class="drawer-group"><label>one-click color themes</label><div class="preset-grid">' + presetBtns + '</div></div>' +
+      '  <div class="drawer-group"><label>one-click color themes</label><div class="preset-grid">' + presetBtns + customPresetBtns + '</div></div>' +
       '  <div class="drawer-group"><label>custom colors (1-click or pick)</label>' +
       '    <div class="quick-swatch-row">' +
       ['#2b7bf4', '#7c3aed', '#e11d48', '#d96b27', '#1f8a5b', '#0ea5e9', '#111111'].map(function (c) {
@@ -1042,6 +1059,10 @@
           '<input type="text" class="color-hex-input" data-thex="' + c.key + '" value="' + escapeHtml(val) + '" maxlength="7" placeholder="#000000"/>' +
           '</div></div>';
       }).join('') +
+      '    </div>' +
+      '    <div class="save-preset-row">' +
+      '      <input type="text" id="drawer-preset-name" placeholder="preset name (e.g. my brand)" maxlength="24" />' +
+      '      <button type="button" class="add-pill" id="drawer-save-preset" style="padding:5px 10px;">+ save</button>' +
       '    </div>' +
       '  </div>' +
       '  <div class="drawer-group"><label>font style (google fonts)</label>' +
@@ -1146,6 +1167,49 @@
         saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('theme: ' + p.name + ' ✓');
       };
     });
+    drawer.querySelectorAll('[data-cpreset]').forEach(function (btn) {
+      btn.onclick = function () {
+        var ci = Number(btn.getAttribute('data-cpreset')), latest = loadData();
+        var cp = (latest.site.customPresets || [])[ci];
+        if (!cp) return;
+        var key = 'cp-' + (cp.id || ci);
+        latest.site.theme = Object.assign({}, latest.site.theme, {
+          bg: cp.bg, surface: cp.surface, ink: cp.ink, muted: cp.muted,
+          accentBlue: cp.accentBlue, accentYellow: cp.accentYellow, preset: key
+        });
+        latest.site.accentBlue = cp.accentBlue; latest.site.accentYellow = cp.accentYellow;
+        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('preset: ' + cp.name + ' ✓');
+      };
+    });
+    drawer.querySelectorAll('[data-cpreset-del]').forEach(function (btn) {
+      btn.onclick = function (e) {
+        e.stopPropagation();
+        var ci = Number(btn.getAttribute('data-cpreset-del')), latest = loadData();
+        if (!Array.isArray(latest.site.customPresets)) return;
+        latest.site.customPresets.splice(ci, 1);
+        saveData(latest, true); populateCustomizeDrawer(); showToast('preset removed');
+      };
+    });
+    var savePresetBtn = document.getElementById('drawer-save-preset');
+    if (savePresetBtn) savePresetBtn.onclick = function () {
+      var nameInput = document.getElementById('drawer-preset-name');
+      var name = (nameInput && nameInput.value.trim()) || ('custom ' + ((loadData().site.customPresets || []).length + 1));
+      var latest = loadData(), th = latest.site.theme || {};
+      var id = String(Date.now());
+      latest.site.customPresets = Array.isArray(latest.site.customPresets) ? latest.site.customPresets : [];
+      latest.site.customPresets.push({
+        id: id,
+        name: name,
+        bg: th.bg || '#f3f3f1',
+        surface: th.surface || '#ffffff',
+        ink: th.ink || '#111111',
+        muted: th.muted || '#6b6b6b',
+        accentBlue: th.accentBlue || latest.site.accentBlue || '#2b7bf4',
+        accentYellow: th.accentYellow || latest.site.accentYellow || '#ffe266'
+      });
+      latest.site.theme.preset = 'cp-' + id;
+      saveData(latest, true); populateCustomizeDrawer(); showToast('saved preset: ' + name + ' ✓');
+    };
     drawer.querySelectorAll('[data-qaccent]').forEach(function (btn) {
       btn.onclick = function () {
         var col = btn.getAttribute('data-qaccent'), latest = loadData();
@@ -1593,6 +1657,56 @@
     saveData(data); rerenderCurrentPage(); showToast('item added ✓');
   }
 
+  function quickAddVideoWork() {
+    var data = loadData();
+    data.projects = data.projects || [];
+    var n = data.projects.length + 1;
+    data.projects.unshift({
+      id: 'proj-' + Date.now(), slug: 'video-work-' + n, name: 'video showreel', filename: 'showreel-' + n + '.mp4',
+      tagline: 'click here to type your video title', summary: 'paste a youtube, vimeo, or direct .mp4 link using the ✎ button.',
+      tags: ['video', 'motion', String(new Date().getFullYear())], year: String(new Date().getFullYear()),
+      client: 'personal reel', role: 'motion & editing',
+      cover: makePlaceholderSvg('video work ' + n), videoUrl: '', gallery: [],
+      story: { brief: 'describe the video concept.', made: 'list motion/editing/AI tools used.', outcome: 'share duration, reach or feedback.' }
+    });
+    saveData(data); rerenderCurrentPage(); openWorkVideoInspector(0);
+  }
+
+  function openWorkVideoInspector(idx) {
+    var existing = document.getElementById('ds-inspector-modal');
+    if (existing) existing.remove();
+    var data = loadData(), p = (data.projects || [])[idx];
+    if (!p) return;
+    var modal = document.createElement('div');
+    modal.id = 'ds-inspector-modal'; modal.className = 'modal-backdrop open';
+    modal.innerHTML =
+      '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="wv-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">work-video.app</div><div></div></div>' +
+      '<form class="form-body" id="wv-form">' +
+      '  <div style="font-weight:700;font-size:15px;">attach or edit video for "' + escapeHtml(p.name) + '"</div>' +
+      '  <div class="field"><label>youtube, vimeo, or direct .mp4 / .webm url</label><input id="wv-url" value="' + escapeHtml(p.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=..." /></div>' +
+      '  <div class="field"><label>window filename</label><input id="wv-file" value="' + escapeHtml(p.filename || (p.slug + '.mp4')) + '" /></div>' +
+      '  <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:12px;">' +
+      '    <button type="submit" class="pill-btn primary small">save video</button>' +
+      (p.videoUrl ? '<button type="button" class="pill-btn danger small" id="wv-clear">remove video</button>' : '') +
+      '  </div>' +
+      '</form></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    document.getElementById('wv-close').onclick = function () { modal.remove(); };
+    var clr = document.getElementById('wv-clear');
+    if (clr) clr.onclick = function () {
+      var d = loadData(); d.projects[idx].videoUrl = '';
+      saveData(d); modal.remove(); rerenderCurrentPage(); showToast('video removed — showing cover image');
+    };
+    document.getElementById('wv-form').onsubmit = function (e) {
+      e.preventDefault();
+      var d = loadData();
+      d.projects[idx].videoUrl = document.getElementById('wv-url').value.trim();
+      d.projects[idx].filename = document.getElementById('wv-file').value.trim() || d.projects[idx].filename;
+      saveData(d); modal.remove(); rerenderCurrentPage(); showToast(d.projects[idx].videoUrl ? 'video saved ✓' : 'updated ✓');
+    };
+  }
+
   function quickAddWork() {
     var data = loadData();
     data.projects = data.projects || [];
@@ -1869,17 +1983,17 @@
 
   function projectEntryHtml(project, idx) {
     var tags = (project.tags || []).map(function (t) { return '<span class="tag-pill">' + escapeHtml(t) + '</span>'; }).join('');
+    var mediaBody = project.videoUrl
+      ? '<div class="mac-window">' + windowBar(project.filename || project.slug + '.mp4') + '<div class="video-frame-wrap">' + toVideoEmbedHtml(project.videoUrl) + '</div></div>'
+      : '<a class="mac-window project-preview-window" href="project.html?slug=' + encodeURIComponent(project.slug) + '">' + windowBar(project.filename || project.slug + '.png') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div></a>';
     return (
       '<article class="project-entry edit-host">' +
-      chipBar('project', idx, false) +
+      chipBar('project', idx, true) +
       '  <div class="project-badge-row"><span class="speech-pill" data-edit="projects.' + idx + '.name">' + escapeHtml(project.name) + '</span><span class="waveform" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></span></div>' +
       '  <h3 data-edit="projects.' + idx + '.tagline">' + escapeHtml(project.tagline) + '</h3>' +
       '  <p data-edit="projects.' + idx + '.summary">' + escapeHtml(project.summary) + '</p>' +
       '  <div class="project-meta-row"><div class="tags-group">' + tags + '</div><a class="project-link" href="project.html?slug=' + encodeURIComponent(project.slug) + '">see the work →</a></div>' +
-      '  <a class="mac-window project-preview-window" href="project.html?slug=' + encodeURIComponent(project.slug) + '">' +
-      windowBar(project.filename || project.slug + '.png') +
-      '    <div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div>' +
-      '  </a>' +
+      mediaBody +
       '</article>'
     );
   }
@@ -2001,6 +2115,7 @@
         if (kind === 'block' && action === 'edit') { openBlockInspector(idx); return; }
         if (kind === 'cta' && action === 'edit') { openCtaInspector(idx); return; }
         if (kind === 'social' && action === 'edit') { openSocialInspector(idx); return; }
+        if (kind === 'project' && action === 'edit') { openWorkVideoInspector(idx); return; }
 
         var map = {
           desktop: { arr: data.desktopItems, custom: function (c) { c.x = Math.min(82, (c.x || 20) + 4); c.y = Math.min(80, (c.y || 20) + 4); } },
@@ -2034,6 +2149,7 @@
         var q = b.getAttribute('data-quick'), data = loadData();
         if (q === 'add-toc') quickAddTocChapter();
         else if (q === 'add-work') quickAddWork();
+        else if (q === 'add-video-work') quickAddVideoWork();
         else if (q === 'add-para') { data.about.paragraphs.push('click here to write a new paragraph.'); saveData(data); rerenderCurrentPage(); }
         else if (q === 'add-skill') { data.about.skills.push('new skill'); saveData(data); rerenderCurrentPage(); }
         else if (q === 'add-exp') { data.about.experience.push({ role: 'new role', place: 'company / school', period: '2026' }); saveData(data); rerenderCurrentPage(); }
@@ -2406,10 +2522,10 @@
       '</section>' +
       '<section class="section" id="about" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'about') + '<div class="container" style="position:relative;z-index:2;"><div class="about-grid">' +
       '  <div class="mac-window portrait-card">' + windowBar(data.about.photoFilename || 'photo-booth-001.jpg') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(data.about.photo) + '" alt="portrait" data-edit-img="about.photo" /></div></div>' +
-      '  <div class="about-copy"><span class="speech-pill" style="margin-bottom:14px;">about me</span><h2 data-edit="about.heading">' + escapeHtml(data.about.heading) + '</h2><p data-edit="about.paragraphs.0">' + escapeHtml((data.about.paragraphs || [])[0] || '') + '</p><p data-edit="about.paragraphs.1">' + escapeHtml((data.about.paragraphs || [])[1] || '') + '</p><div style="margin-top:18px;"><a class="project-link" href="about.html">read full about me &amp; timeline →</a></div></div>' +
+      '  <div class="about-copy"><span class="speech-pill" style="margin-bottom:14px;" data-edit="about.badge">' + escapeHtml(data.about.badge || 'about me') + '</span><h2 data-edit="about.heading">' + escapeHtml(data.about.heading) + '</h2><p data-edit="about.paragraphs.0">' + escapeHtml((data.about.paragraphs || [])[0] || '') + '</p><p data-edit="about.paragraphs.1">' + escapeHtml((data.about.paragraphs || [])[1] || '') + '</p><div style="margin-top:18px;"><a class="project-link" href="about.html">read full about me &amp; timeline →</a></div></div>' +
       '</div></div></section>' +
-      '<section class="section" id="contents" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'contents') + '<div class="container" style="position:relative;z-index:2;"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">index · works</span><h2 data-edit="contents.heading">' + escapeHtml(data.contents.heading) + '</h2><p data-edit="contents.intro">' + escapeHtml(data.contents.intro) + '</p></div>' + contentsFinderHtml(data) + '<div style="text-align:center;margin-top:26px;"><a class="project-link" href="contents.html">open full contents page →</a></div></div></section>' +
-      '<section class="section" id="work" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'work') + '<div class="container" style="position:relative;z-index:2;"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">archive · works</span><h2>selected works</h2><p>hover any work in edit mode to duplicate, reorder, edit or delete.</p></div>' + worksMarkup + '<div class="edit-add-row" style="max-width:780px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button></div><div style="text-align:center;margin-top:34px;"><a class="pill-btn secondary" href="work.html">view all works →</a></div></div></section>' +
+      '<section class="section" id="contents" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'contents') + '<div class="container" style="position:relative;z-index:2;"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;" data-edit="contents.badge">' + escapeHtml(data.contents.badge || 'index · works') + '</span><h2 data-edit="contents.heading">' + escapeHtml(data.contents.heading) + '</h2><p data-edit="contents.intro">' + escapeHtml(data.contents.intro) + '</p></div>' + contentsFinderHtml(data) + '<div style="text-align:center;margin-top:26px;"><a class="project-link" href="contents.html">open full contents page →</a></div></div></section>' +
+      '<section class="section" id="work" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'work') + '<div class="container" style="position:relative;z-index:2;"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;" data-edit="worksPage.badge">' + escapeHtml((data.worksPage && data.worksPage.badge) || 'archive · works') + '</span><h2 data-edit="worksPage.heading">' + escapeHtml((data.worksPage && data.worksPage.heading) || 'selected works') + '</h2><p data-edit="worksPage.subtitle">' + escapeHtml((data.worksPage && data.worksPage.subtitle) || 'hover any work in edit mode to duplicate, reorder, edit or delete.') + '</p></div>' + worksMarkup + '<div class="edit-add-row" style="max-width:780px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div><div style="text-align:center;margin-top:34px;"><a class="pill-btn secondary" href="work.html">view all works →</a></div></div></section>' +
       customBlocksSectionHtml(data) +
       contactCtaHtml(data, false);
 
@@ -2543,12 +2659,12 @@
 
     root.innerHTML =
       '<div class="container" style="padding-bottom:48px;">' +
-      '  <div class="page-header"><span class="speech-pill eyebrow">about me</span><h1>a little bit about me</h1></div>' +
+      '  <div class="page-header"><span class="speech-pill eyebrow" data-edit="about.badge">' + escapeHtml(a.badge || 'about me') + '</span><h1 data-edit="about.pageTitle">' + escapeHtml(a.pageTitle || 'a little bit about me') + '</h1></div>' +
       '  <div class="about-grid" style="margin-bottom:72px;">' +
       '    <div class="mac-window portrait-card">' + windowBar(a.photoFilename || 'photo-booth-001.jpg') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(a.photo) + '" alt="portrait" data-edit-img="about.photo" /></div></div>' +
       '    <div class="about-copy"><h2 data-edit="about.heading">' + escapeHtml(a.heading) + '</h2>' + paragraphs + '<div class="edit-add-row" style="margin:8px 0 14px;padding:8px;"><button type="button" class="add-pill" data-quick="add-para">+ paragraph</button><button type="button" class="add-pill" data-quick="add-skill">+ skill</button></div><div class="skills-wrap">' + skills + '</div><div style="margin-top:26px;"><a class="pill-btn primary small" href="contents.html">next: table of contents →</a></div></div>' +
       '  </div>' +
-      '  <div class="section-header"><h2>timeline &amp; background</h2><p>places i’ve learned, designed, and built things.</p></div>' +
+      '  <div class="section-header"><h2 data-edit="about.timelineHeading">' + escapeHtml(a.timelineHeading || 'timeline & background') + '</h2><p data-edit="about.timelineSubtitle">' + escapeHtml(a.timelineSubtitle || 'places i’ve learned, designed, and built things.') + '</p></div>' +
       '  <div class="mac-window finder-window">' + windowBar('timeline — ' + (a.experience || []).length + ' items') + '<table class="finder-table"><thead><tr><th>role</th><th>studio / place</th><th>years</th><th></th></tr></thead><tbody>' + expRows + '</tbody></table></div>' +
       '  <div class="edit-add-row" style="max-width:820px;margin-bottom:32px;"><button type="button" class="add-pill" data-quick="add-exp">+ add timeline row</button></div>' +
       '</div>' + contactCtaHtml(data, false);
@@ -2560,7 +2676,7 @@
     var chapterCards = (toc.items || []).map(function (item, idx) {
       return '<div class="edit-host">' + chipBar('toc', idx, false) + '<a class="mac-window" href="' + escapeHtml(item.link || '#') + '" style="display:block;">' + windowBar((item.num || String(idx + 1).padStart(2, '0')) + ' — ' + item.title) + '<div style="padding:20px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;"><strong style="font-size:17px;" data-edit="contents.items.' + idx + '.title">' + escapeHtml(item.title) + '</strong><span class="tag-pill" data-edit="contents.items.' + idx + '.year">' + escapeHtml(item.year || '') + '</span></div><p style="margin:0 0 10px;color:var(--muted);font-size:14.5px;" data-edit="contents.items.' + idx + '.summary">' + escapeHtml(item.summary || '') + '</p><div style="font-size:12.5px;color:var(--blue);" data-edit="contents.items.' + idx + '.category">' + escapeHtml(item.category || '') + '</div></div></a></div>';
     }).join('');
-    root.innerHTML = '<div class="container" style="padding-bottom:64px;"><div class="page-header"><span class="speech-pill eyebrow">index · navigation</span><h1 data-edit="contents.heading">' + escapeHtml(toc.heading) + '</h1><p data-edit="contents.intro">' + escapeHtml(toc.intro) + '</p></div>' + contentsFinderHtml(data) + '<div class="gallery-grid" style="margin-top:44px;max-width:820px;">' + chapterCards + '</div><div style="text-align:center;margin-top:42px;"><a class="pill-btn primary small" href="work.html">next: browse works →</a></div></div>' + contactCtaHtml(data, false);
+    root.innerHTML = '<div class="container" style="padding-bottom:64px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="contents.pageBadge">' + escapeHtml(toc.pageBadge || 'index · navigation') + '</span><h1 data-edit="contents.heading">' + escapeHtml(toc.heading) + '</h1><p data-edit="contents.intro">' + escapeHtml(toc.intro) + '</p></div>' + contentsFinderHtml(data) + '<div class="gallery-grid" style="margin-top:44px;max-width:820px;">' + chapterCards + '</div><div style="text-align:center;margin-top:42px;"><a class="pill-btn primary small" href="work.html">next: browse works →</a></div></div>' + contactCtaHtml(data, false);
     bindInteractiveControls(root);
   }
 
@@ -2572,7 +2688,8 @@
       var filterHtml = ['all'].concat(allTags).map(function (t) { return '<button type="button" class="filter-btn ' + (t === activeTag ? 'active' : '') + '" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>'; }).join('');
       var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
       var listHtml = renderWorksCollectionHtml(filtered, data.projects || [], workLayout);
-      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow">archive · ' + (data.projects || []).length + ' works</span><h1>selected works</h1><p>browse case studies by category, or edit/duplicate right in place.</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button></div>' + listHtml + '</div>' + contactCtaHtml(data, false);
+      var wp = data.worksPage || {};
+      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="worksPage.pageBadge">' + escapeHtml(wp.pageBadge || ('archive · ' + (data.projects || []).length + ' works')) + '</span><h1 data-edit="worksPage.heading">' + escapeHtml(wp.heading || 'selected works') + '</h1><p data-edit="worksPage.pageSubtitle">' + escapeHtml(wp.pageSubtitle || 'browse case studies by category, or edit/duplicate right in place.') + '</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div>' + listHtml + '</div>' + contactCtaHtml(data, false);
       root.querySelectorAll('.filter-btn').forEach(function (btn) { btn.addEventListener('click', function () { drawList(btn.getAttribute('data-tag')); }); });
       bindCarouselControls(root);
       bindInteractiveControls(root);
@@ -2594,7 +2711,7 @@
     document.title = project.name + ' — ' + data.site.brand;
     root.innerHTML =
       '<div class="container"><div class="case-header"><a class="back-link" href="work.html">← all works</a><div class="project-badge-row"><span class="speech-pill" data-edit="projects.' + idx + '.name">' + escapeHtml(project.name) + '</span><span class="tag-pill" data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</span></div><h1 data-edit="projects.' + idx + '.tagline">' + escapeHtml(project.tagline) + '</h1><p class="case-lead" data-edit="projects.' + idx + '.summary">' + escapeHtml(project.summary) + '</p><div class="case-meta-strip"><div><small>context / client</small><strong data-edit="projects.' + idx + '.client">' + escapeHtml(project.client) + '</strong></div><div><small>role</small><strong data-edit="projects.' + idx + '.role">' + escapeHtml(project.role) + '</strong></div><div><small>year</small><strong data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</strong></div></div></div>' +
-      '<div style="max-width:920px;margin:0 auto;"><div class="mac-window">' + windowBar(project.filename || project.slug + '.jpg') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div></div></div>' +
+      '<div style="max-width:920px;margin:0 auto;"><div class="mac-window">' + windowBar(project.filename || (project.videoUrl ? project.slug + '.mp4' : project.slug + '.jpg')) + (project.videoUrl ? '<div class="video-frame-wrap">' + toVideoEmbedHtml(project.videoUrl) + '</div>' : '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div>') + '</div></div>' +
       '<div class="case-story"><span class="story-eyebrow">the story</span><div class="story-block"><h2>the brief</h2><p data-edit="projects.' + idx + '.story.brief">' + escapeHtml((project.story || {}).brief) + '</p></div><div class="story-block"><h2>what i made</h2><p data-edit="projects.' + idx + '.story.made">' + escapeHtml((project.story || {}).made) + '</p></div><div class="story-block"><h2>how it landed</h2><p data-edit="projects.' + idx + '.story.outcome">' + escapeHtml((project.story || {}).outcome) + '</p></div></div>' +
       '<div class="gallery-grid">' + galleryHtml + '</div>' +
       '<div class="edit-add-row" style="max-width:920px;"><button type="button" class="add-pill" id="proj-add-img">+ add gallery image</button></div></div>' +

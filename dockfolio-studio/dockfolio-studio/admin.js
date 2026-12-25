@@ -464,6 +464,7 @@
           '    <div class="field"><label>role</label><input data-pf="role" data-idx="' + i + '" value="' + esc(p.role) + '" /></div>' +
           '    <div class="field"><label>year</label><input data-pf="year" data-idx="' + i + '" value="' + esc(p.year) + '" /></div>' +
           '    <div class="field"><label>headline / tagline</label><input data-pf="tagline" data-idx="' + i + '" value="' + esc(p.tagline) + '" /></div>' +
+          '    <div class="field"><label>video url (youtube / vimeo / .mp4 — optional)</label><input data-pf="videoUrl" data-idx="' + i + '" value="' + esc(p.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=..." /></div>' +
           '  </div>' +
           '  <div class="field" style="margin-top:10px;"><label>short summary</label><textarea data-pf="summary" data-idx="' + i + '" style="min-height:68px;">' + esc(p.summary) + '</textarea></div>' +
           '  <div class="admin-grid-2" style="margin-top:10px;">' +
