@@ -2473,3 +2473,70 @@ body.edit-mode .hero-center {
   outline: none;
   border-color: var(--blue);
 }
+
+/* ============================================================================
+   v5 Polish — Rock-Solid Text Box Controls, Hover Bridge, Palette Cards & Undo
+   ========================================================================== */
+
+/* Invisible hover bridge so moving mouse up to the toolbar never makes it vanish */
+.edit-chip-bar::after {
+  content: '';
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  bottom: -14px;
+  height: 16px;
+}
+
+/* Always show clean, easy-to-grab toolbar on custom text blocks in edit mode */
+body.edit-mode .custom-block {
+  outline: 1.5px dashed rgba(43, 123, 244, 0.45);
+  outline-offset: 6px;
+  border-radius: var(--radius-win);
+  margin-top: 18px;
+}
+
+body.edit-mode .custom-block > .edit-chip-bar {
+  display: inline-flex;
+  top: -18px;
+  right: 10px;
+}
+
+/* Make editable text boxes easy to click, select, copy, cut & paste inside */
+body.edit-mode [data-edit] {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+  cursor: text;
+  min-width: 24px;
+  display: inline-block;
+}
+
+body.edit-mode p[data-edit],
+body.edit-mode h1[data-edit],
+body.edit-mode h2[data-edit],
+body.edit-mode h3[data-edit],
+body.edit-mode .cb-quote[data-edit] {
+  display: block;
+  min-height: 1.4em;
+}
+
+/* Crisp Undo/Redo buttons in Master Dock */
+.dock-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Rich multi-dot color theme palette cards */
+.preset-dots {
+  display: inline-flex;
+  align-items: center;
+  margin-right: 4px;
+}
+
+.preset-dots span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.16);
+  margin-right: -3px;
+}

@@ -285,7 +285,7 @@
       paragraphs: [
         "i'm a designer and creative builder focused on visual systems, digital storytelling, and clean interactive websites.",
         'this portfolio brings together a curated archive of my favorite work — from brand identities and packaging to editorial books and web experiments.',
-        'browse through the table of contents below to jump into any chapter, or reach out at the end if you would like to connect.'
+        'browse through the table of contents below to jump into any work, or reach out at the end if you would like to connect.'
       ],
       skills: [
         'brand identity',
@@ -305,22 +305,13 @@
     },
     contents: {
       heading: 'table of contents',
-      intro: 'a structured index to every section and featured case study inside this portfolio.',
-      statusText: '6 chapters · editable in master studio',
-      noteText: 'cover → about → contents → works → contact',
+      intro: 'a clean numbered index of every work in this portfolio.',
+      statusText: '4 works · editable in master studio',
+      noteText: 'click any row to open case study',
       items: [
         {
           id: 'toc-1',
           num: '01',
-          title: 'about me',
-          category: 'profile',
-          year: '2026',
-          summary: 'background, creative approach, skills & timeline',
-          link: 'about.html'
-        },
-        {
-          id: 'toc-2',
-          num: '02',
           title: 'kuro tea',
           category: 'identity · packaging',
           year: '2026',
@@ -328,8 +319,8 @@
           link: 'project.html?slug=kuro-tea'
         },
         {
-          id: 'toc-3',
-          num: '03',
+          id: 'toc-2',
+          num: '02',
           title: 'soundwave',
           category: 'posters · web',
           year: '2026',
@@ -337,8 +328,8 @@
           link: 'project.html?slug=soundwave'
         },
         {
-          id: 'toc-4',
-          num: '04',
+          id: 'toc-3',
+          num: '03',
           title: 'gridly studio',
           category: 'ui/ux · systems',
           year: '2025',
@@ -346,22 +337,13 @@
           link: 'project.html?slug=gridly'
         },
         {
-          id: 'toc-5',
-          num: '05',
+          id: 'toc-4',
+          num: '04',
           title: 'monograph 04',
           category: 'editorial · print',
           year: '2025',
           summary: '128-page independent quarterly print zine',
           link: 'project.html?slug=monograph'
-        },
-        {
-          id: 'toc-6',
-          num: '06',
-          title: 'contact & cta',
-          category: 'connect',
-          year: '2026',
-          summary: 'send a note, explore socials, or download cv',
-          link: 'contact.html'
         }
       ]
     },
@@ -472,7 +454,7 @@
       }
     ],
     contact: {
-      ctaEyebrow: 'chapter 06 · cta',
+      ctaEyebrow: 'say hello',
       headlinePrefix: "let's connect",
       highlightWord: 'and build',
       headlineSuffix: 'together',

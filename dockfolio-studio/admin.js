@@ -329,7 +329,7 @@
           '  </div>' +
           '  <div class="admin-grid-2" style="grid-template-columns:80px 1fr 1fr 90px;">' +
           '    <div class="field"><label>#</label><input data-tf="num" data-idx="' + i + '" value="' + esc(item.num) + '" /></div>' +
-          '    <div class="field"><label>chapter title</label><input data-tf="title" data-idx="' + i + '" value="' + esc(item.title) + '" /></div>' +
+          '    <div class="field"><label>work title</label><input data-tf="title" data-idx="' + i + '" value="' + esc(item.title) + '" /></div>' +
           '    <div class="field"><label>category</label><input data-tf="category" data-idx="' + i + '" value="' + esc(item.category) + '" /></div>' +
           '    <div class="field"><label>year</label><input data-tf="year" data-idx="' + i + '" value="' + esc(item.year) + '" /></div>' +
           '  </div>' +
@@ -351,10 +351,10 @@
       '  <div class="field"><label>intro line</label><input name="intro" value="' + esc(toc.intro) + '" /></div>' +
       '  <div class="field"><label>finder status line</label><input name="statusText" value="' + esc(toc.statusText) + '" /></div>' +
       '  <div style="display:flex;justify-content:space-between;align-items:center;margin:8px 0 4px;">' +
-      '    <strong>chapters &amp; index links</strong>' +
+      '    <strong>contents &amp; work links</strong>' +
       '    <div style="display:flex;gap:8px;">' +
       '      <button type="button" class="pill-btn secondary small" id="sync-toc-works">auto-fill from works</button>' +
-      '      <button type="button" class="pill-btn secondary small" id="add-toc-btn">+ add chapter</button>' +
+      '      <button type="button" class="pill-btn secondary small" id="add-toc-btn">+ add work row</button>' +
       '    </div>' +
       '  </div>' +
       rowsHtml +
@@ -367,7 +367,7 @@
       latest.contents.items.push({
         id: 'toc-' + Date.now(),
         num: String(n).padStart(2, '0'),
-        title: 'new chapter',
+        title: 'new work',
         category: 'section',
         year: String(new Date().getFullYear()),
         summary: 'short description of this entry',
@@ -379,31 +379,19 @@
 
     document.getElementById('sync-toc-works').onclick = function () {
       var latest = DS.loadData();
-      var built = [
-        { id: 'toc-about', num: '01', title: 'about me', category: 'profile', year: String(new Date().getFullYear()), summary: 'background, skills & timeline', link: 'about.html' }
-      ];
-      (latest.projects || []).forEach(function (p, i) {
-        built.push({
+      var built = (latest.projects || []).map(function (p, i) {
+        return {
           id: 'toc-' + p.slug,
-          num: String(i + 2).padStart(2, '0'),
+          num: String(i + 1).padStart(2, '0'),
           title: p.name,
           category: (p.tags || []).slice(0, 2).join(' · '),
           year: p.year || '',
           summary: p.tagline || '',
           link: 'project.html?slug=' + p.slug
-        });
-      });
-      built.push({
-        id: 'toc-contact',
-        num: String(built.length + 1).padStart(2, '0'),
-        title: 'contact & cta',
-        category: 'connect',
-        year: String(new Date().getFullYear()),
-        summary: 'send a note or explore links',
-        link: 'contact.html'
+        };
       });
       latest.contents.items = built;
-      latest.contents.statusText = built.length + ' chapters · synced from works';
+      latest.contents.statusText = built.length + ' works · synced from works';
       DS.saveData(latest);
       renderAdmin();
     };
@@ -415,7 +403,7 @@
         var latest = DS.loadData();
         var arr = latest.contents.items;
         if (act === 'del') arr.splice(idx, 1);
-        else if (act === 'dup') { DS.duplicateInArray(arr, idx, function (c) { c.num = String(arr.length + 1).padStart(2, '0'); c.title = c.title + ' (copy)'; }); DS.showToast('chapter duplicated ⧉'); }
+        else if (act === 'dup') { DS.duplicateInArray(arr, idx, function (c) { c.num = String(arr.length + 1).padStart(2, '0'); c.title = c.title + ' (copy)'; }); DS.showToast('item duplicated ⧉'); }
         else if (act === 'up' && idx > 0) { var t1 = arr[idx - 1]; arr[idx - 1] = arr[idx]; arr[idx] = t1; }
         else if (act === 'down' && idx < arr.length - 1) { var t2 = arr[idx + 1]; arr[idx + 1] = arr[idx]; arr[idx] = t2; }
         DS.saveData(latest);

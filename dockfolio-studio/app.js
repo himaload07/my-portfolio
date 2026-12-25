@@ -15,7 +15,11 @@
     warm: { name: 'warm cream', bg: '#f7f1e6', surface: '#fffdf9', ink: '#1f1b16', muted: '#6e655a', accentBlue: '#d96b27', accentYellow: '#ffd65c' },
     lavender: { name: 'lavender', bg: '#f3f1fa', surface: '#ffffff', ink: '#191429', muted: '#6b6380', accentBlue: '#7c3aed', accentYellow: '#ffdf6b' },
     forest: { name: 'sage calm', bg: '#eef3ef', surface: '#fbfdfb', ink: '#142119', muted: '#5a6e61', accentBlue: '#1f8a5b', accentYellow: '#f7e073' },
+    ocean: { name: 'ocean mist', bg: '#ecf4fa', surface: '#ffffff', ink: '#0f2233', muted: '#516c80', accentBlue: '#0284c7', accentYellow: '#fde047' },
+    rose: { name: 'rose paper', bg: '#faf0f2', surface: '#ffffff', ink: '#2a1218', muted: '#7a5a63', accentBlue: '#e11d48', accentYellow: '#fde68a' },
+    solar: { name: 'solar', bg: '#fdf6e3', surface: '#fffdf5', ink: '#2c2517', muted: '#6e634e', accentBlue: '#0f766e', accentYellow: '#fbbf24' },
     midnight: { name: 'midnight', bg: '#111318', surface: '#1b1f27', ink: '#f4f4f6', muted: '#a1a7b5', accentBlue: '#4f8cff', accentYellow: '#ffe266' },
+    neon: { name: 'neon ink', bg: '#0c0d10', surface: '#151821', ink: '#f5f7fa', muted: '#9aa4b2', accentBlue: '#22c55e', accentYellow: '#f472b6' },
     mono: { name: 'mono', bg: '#f4f4f4', surface: '#ffffff', ink: '#111111', muted: '#666666', accentBlue: '#111111', accentYellow: '#e5e5e5' }
   };
 
@@ -210,10 +214,63 @@
     }
   }
 
+  /* ---------- Undo / Redo History Stack ---------- */
+  var undoStack = [];
+  var redoStack = [];
+  var MAX_HISTORY = 40;
+  var suppressHistory = false;
+
+  function recordUndoSnapshot() {
+    if (suppressHistory) return;
+    try {
+      var prev = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
+      if (undoStack.length && undoStack[undoStack.length - 1] === prev) return;
+      undoStack.push(prev);
+      if (undoStack.length > MAX_HISTORY) undoStack.shift();
+      redoStack = [];
+    } catch (e) {}
+  }
+
+  function performUndo() {
+    if (!undoStack.length) { showToast('nothing to undo'); return; }
+    try {
+      var current = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
+      redoStack.push(current);
+      var prev = undoStack.pop();
+      suppressHistory = true;
+      localStorage.setItem(STORAGE_KEY, prev);
+      suppressHistory = false;
+      rerenderCurrentPage();
+      if (document.getElementById('ds-customize-drawer').classList.contains('open')) populateCustomizeDrawer();
+      showToast('undone ↩');
+    } catch (e) { suppressHistory = false; }
+  }
+
+  function performRedo() {
+    if (!redoStack.length) { showToast('nothing to redo'); return; }
+    try {
+      var current = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
+      undoStack.push(current);
+      var next = redoStack.pop();
+      suppressHistory = true;
+      localStorage.setItem(STORAGE_KEY, next);
+      suppressHistory = false;
+      rerenderCurrentPage();
+      if (document.getElementById('ds-customize-drawer').classList.contains('open')) populateCustomizeDrawer();
+      showToast('redone ↪');
+    } catch (e) { suppressHistory = false; }
+  }
+
   function saveData(data, silent) {
     try {
       data.schemaVersion = 2;
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      var serialized = JSON.stringify(data);
+      var current = localStorage.getItem(STORAGE_KEY);
+      if (current !== serialized) {
+        recordUndoSnapshot();
+        localStorage.setItem(STORAGE_KEY, serialized);
+      }
+      renderMasterDock();
       if (!silent) showToast('saved ✓');
       return true;
     } catch (e) {
@@ -233,7 +290,7 @@
     var root = document.documentElement;
     root.style.setProperty('--bg', t.bg || '#f3f3f1');
     root.style.setProperty('--surface', t.surface || '#ffffff');
-    root.style.setProperty('--surface-soft', t.preset === 'midnight' ? '#232833' : '#f9f9f7');
+    root.style.setProperty('--surface-soft', (t.preset === 'midnight' || t.preset === 'neon' || t.bg === '#111318' || t.bg === '#0c0d10') ? '#20242f' : '#f9f9f7');
     root.style.setProperty('--ink', t.ink || '#111111');
     root.style.setProperty('--muted', t.muted || '#6b6b6b');
     root.style.setProperty('--blue', t.accentBlue || data.site.accentBlue || '#2b7bf4');
@@ -245,8 +302,8 @@
     } else {
       root.style.setProperty('--font', FONT_STACKS[t.fontFamily] || FONT_STACKS.sans);
     }
-    root.style.setProperty('--line', t.preset === 'midnight' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)');
-    root.style.setProperty('--line-strong', t.preset === 'midnight' ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)');
+    root.style.setProperty('--line', (t.preset === 'midnight' || t.preset === 'neon' || t.bg === '#111318' || t.bg === '#0c0d10') ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)');
+    root.style.setProperty('--line-strong', (t.preset === 'midnight' || t.preset === 'neon' || t.bg === '#111318' || t.bg === '#0c0d10') ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)');
     document.body.classList.toggle('no-dots', t.dotGrid === false);
     document.body.classList.toggle('no-rainbow', t.rainbowFooter === false);
     document.body.classList.remove('anim-slow', 'anim-normal', 'anim-snappy');
@@ -530,7 +587,8 @@
     var presetBtns = Object.keys(THEME_PRESETS).map(function (key) {
       var p = THEME_PRESETS[key];
       return '<button type="button" class="preset-btn ' + (t.preset === key ? 'active' : '') + '" data-preset="' + key + '">' +
-        '<span class="preset-swatch" style="background:' + p.accentBlue + ';"></span>' + escapeHtml(p.name) + '</button>';
+        '<span class="preset-dots"><span style="background:' + p.bg + ';"></span><span style="background:' + p.accentBlue + ';"></span><span style="background:' + p.accentYellow + ';"></span></span>' +
+        escapeHtml(p.name) + '</button>';
     }).join('');
     var fontBtns = Object.keys(FONT_STACKS).map(function (fk) {
       return '<button type="button" class="font-btn ' + (t.fontFamily === fk ? 'active' : '') + '" data-font="' + fk + '" style="font-family:' + FONT_STACKS[fk] + ';">' + fk + '</button>';
@@ -609,7 +667,7 @@
       '    <div class="drawer-btn-grid">' +
       '      <button type="button" class="add-pill" id="dr-add-photo">+ upload photo</button>' +
       '      <button type="button" class="add-pill" id="dr-add-work">+ new work</button>' +
-      '      <button type="button" class="add-pill" id="dr-add-toc">+ chapter</button>' +
+      '      <button type="button" class="add-pill" id="dr-add-toc">+ toc item</button>' +
       '      <button type="button" class="add-pill" id="dr-add-video">+ video</button>' +
       '      <button type="button" class="add-pill" id="dr-add-shape">+ shape</button>' +
       '      <button type="button" class="add-pill" id="dr-add-block">+ text block</button>' +
@@ -1028,8 +1086,8 @@
     var data = loadData();
     data.contents.items = data.contents.items || [];
     var num = String(data.contents.items.length + 1).padStart(2, '0');
-    data.contents.items.push({ id: 'toc-' + Date.now(), num: num, title: 'new chapter', category: 'section', year: String(new Date().getFullYear()), summary: 'click to edit summary', link: 'work.html' });
-    saveData(data); rerenderCurrentPage(); showToast('chapter added ✓');
+    data.contents.items.push({ id: 'toc-' + Date.now(), num: num, title: 'new work', category: 'category', year: String(new Date().getFullYear()), summary: 'click to edit summary', link: 'work.html' });
+    saveData(data); rerenderCurrentPage(); showToast('item added ✓');
   }
 
   function quickAddWork() {
@@ -1068,12 +1126,16 @@
     existing.innerHTML =
       '<span class="dock-badge">● master</span>' +
       '<button type="button" class="dock-btn ' + (editOn ? 'active' : '') + '" id="dock-toggle-edit">' + (editOn ? '✎ edit ON' : '✎ edit') + '</button>' +
-      '<button type="button" class="dock-btn" id="dock-customize">🎨 customize</button>' +
+      '<button type="button" class="dock-btn" id="dock-undo" title="Undo (Ctrl+Z)" ' + (undoStack.length ? '' : 'disabled') + '>↩</button>' +
+      '<button type="button" class="dock-btn" id="dock-redo" title="Redo (Ctrl+Y)" ' + (redoStack.length ? '' : 'disabled') + '>↪</button>' +
+      '<button type="button" class="dock-btn" id="dock-customize">🎨 theme</button>' +
       '<button type="button" class="dock-btn" id="dock-add-block">+ block</button>' +
       '<a class="dock-btn" href="admin.html">⊞ panel</a>' +
-      (ghReady ? '<button type="button" class="dock-btn save" id="dock-publish-gh">↑ publish</button>' : '<button type="button" class="dock-btn save" id="dock-export-js">↓ save data.js</button>') +
+      (ghReady ? '<button type="button" class="dock-btn save" id="dock-publish-gh">↑ publish</button>' : '<button type="button" class="dock-btn save" id="dock-export-js">↓ save</button>') +
       '<button type="button" class="dock-btn" id="dock-lock">🔒</button>';
     document.getElementById('dock-toggle-edit').onclick = function () { setLiveEdit(!isLiveEditOn()); };
+    document.getElementById('dock-undo').onclick = performUndo;
+    document.getElementById('dock-redo').onclick = performRedo;
     document.getElementById('dock-customize').onclick = function () {
       var d = document.getElementById('ds-customize-drawer');
       if (d && d.classList.contains('open')) closeCustomizeDrawer(); else openCustomizeDrawer();
@@ -1237,12 +1299,12 @@
 
     return (
       '<div class="mac-window finder-window">' +
-      windowBar('table-of-contents — ' + (toc.items || []).length + ' chapters') +
-      '  <table class="finder-table"><thead><tr><th>#</th><th>chapter / work</th><th>category</th><th>year</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      windowBar('table-of-contents — ' + (toc.items || []).length + ' works') +
+      '  <table class="finder-table"><thead><tr><th>#</th><th>work</th><th>category</th><th>year</th><th></th></tr></thead><tbody>' + rows + '</tbody></table>' +
       '  <div class="finder-footer"><span data-edit="contents.statusText">' + escapeHtml(toc.statusText) + '</span><span data-edit="contents.noteText">' + escapeHtml(toc.noteText) + '</span></div>' +
       '</div>' +
       '<div class="edit-add-row" style="max-width:820px;">' +
-      '  <button type="button" class="add-pill" data-quick="add-toc">+ add chapter</button>' +
+      '  <button type="button" class="add-pill" data-quick="add-toc">+ add work row</button>' +
       '  <button type="button" class="add-pill" data-quick="sync-toc">↻ auto-fill from works</button>' +
       '</div>'
     );
@@ -1311,11 +1373,11 @@
         else if (q === 'add-cta') { data.contact.ctaButtons = data.contact.ctaButtons || []; data.contact.ctaButtons.push({ id: 'cta-' + Date.now(), label: 'new button', url: 'https://example.com', style: 'secondary' }); saveData(data); rerenderCurrentPage(); openCtaInspector(data.contact.ctaButtons.length - 1); }
         else if (q === 'add-social') { data.contact.socialLinks = data.contact.socialLinks || []; data.contact.socialLinks.push({ id: 'soc-' + Date.now(), platform: 'instagram', label: 'Instagram', url: 'https://instagram.com' }); saveData(data); rerenderCurrentPage(); openSocialInspector(data.contact.socialLinks.length - 1); }
         else if (q === 'sync-toc') {
-          var built = [{ id: 'toc-about', num: '01', title: 'about me', category: 'profile', year: String(new Date().getFullYear()), summary: 'background, skills & timeline', link: 'about.html' }];
-          (data.projects || []).forEach(function (p, i) { built.push({ id: 'toc-' + p.slug, num: String(i + 2).padStart(2, '0'), title: p.name, category: (p.tags || []).slice(0, 2).join(' · '), year: p.year || '', summary: p.tagline || '', link: 'project.html?slug=' + p.slug }); });
-          built.push({ id: 'toc-contact', num: String(built.length + 1).padStart(2, '0'), title: 'contact & cta', category: 'connect', year: String(new Date().getFullYear()), summary: 'send a note or explore links', link: 'contact.html' });
-          data.contents.items = built; data.contents.statusText = built.length + ' chapters · synced from works';
-          saveData(data); rerenderCurrentPage(); showToast('table of contents synced ✓');
+          var built = (data.projects || []).map(function (p, i) {
+            return { id: 'toc-' + p.slug, num: String(i + 1).padStart(2, '0'), title: p.name, category: (p.tags || []).slice(0, 2).join(' · '), year: p.year || '', summary: p.tagline || '', link: 'project.html?slug=' + p.slug };
+          });
+          data.contents.items = built; data.contents.statusText = built.length + ' works · synced from works';
+          saveData(data); rerenderCurrentPage(); showToast('table of contents synced (works only) ✓');
         }
       };
     });
@@ -1605,7 +1667,7 @@
       '  <div class="mac-window portrait-card">' + windowBar(data.about.photoFilename || 'photo-booth-001.jpg') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(data.about.photo) + '" alt="portrait" data-edit-img="about.photo" /></div></div>' +
       '  <div class="about-copy"><span class="speech-pill" style="margin-bottom:14px;">about me</span><h2 data-edit="about.heading">' + escapeHtml(data.about.heading) + '</h2><p data-edit="about.paragraphs.0">' + escapeHtml((data.about.paragraphs || [])[0] || '') + '</p><p data-edit="about.paragraphs.1">' + escapeHtml((data.about.paragraphs || [])[1] || '') + '</p><div style="margin-top:18px;"><a class="project-link" href="about.html">read full about me &amp; timeline →</a></div></div>' +
       '</div></div></section>' +
-      '<section class="section" id="contents"><div class="container"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">index · chapters</span><h2 data-edit="contents.heading">' + escapeHtml(data.contents.heading) + '</h2><p data-edit="contents.intro">' + escapeHtml(data.contents.intro) + '</p></div>' + contentsFinderHtml(data) + '<div style="text-align:center;margin-top:26px;"><a class="project-link" href="contents.html">open full contents page →</a></div></div></section>' +
+      '<section class="section" id="contents"><div class="container"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">index · works</span><h2 data-edit="contents.heading">' + escapeHtml(data.contents.heading) + '</h2><p data-edit="contents.intro">' + escapeHtml(data.contents.intro) + '</p></div>' + contentsFinderHtml(data) + '<div style="text-align:center;margin-top:26px;"><a class="project-link" href="contents.html">open full contents page →</a></div></div></section>' +
       '<section class="section" id="work"><div class="container"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">archive · works</span><h2>selected works</h2><p>hover any work in edit mode to duplicate, reorder, edit or delete.</p></div><div class="project-list">' + featuredProjects + '</div><div class="edit-add-row" style="max-width:780px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button></div><div style="text-align:center;margin-top:34px;"><a class="pill-btn secondary" href="work.html">view all works →</a></div></div></section>' +
       customBlocksSectionHtml(data) +
       contactCtaHtml(data, false);
@@ -1811,6 +1873,17 @@
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'e') {
       e.preventDefault();
       if (isUnlocked()) setLiveEdit(!isLiveEditOn()); else openLoginModal();
+      return;
+    }
+    if (!isUnlocked()) return;
+    var active = document.activeElement;
+    var inTextField = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.isContentEditable);
+    // Let native Ctrl+Z / Ctrl+Y / Ctrl+X / Ctrl+C / Ctrl+V work inside text inputs & contenteditable boxes!
+    if (inTextField) return;
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z') {
+      e.preventDefault(); performUndo();
+    } else if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') || ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'z')) {
+      e.preventDefault(); performRedo();
     }
   });
 
