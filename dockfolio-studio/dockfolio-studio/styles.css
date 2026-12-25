@@ -2247,6 +2247,11 @@ body.anim-snappy { --anim-dur: 0.38s; }
 /* Scroll-triggered entrance animations (controlled by global theme.pageAnim) */
 .ds-reveal {
   opacity: 0;
+  transition: opacity 0.35s ease;
+}
+
+.ds-reveal.in-view {
+  opacity: 1;
 }
 
 .ds-reveal.in-view.anim-slide-up {
@@ -2648,7 +2653,7 @@ body.edit-mode .cb-quote[data-edit] {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
   scroll-behavior: smooth;
-  padding: 12px 6px 24px;
+  padding: 28px 8px 26px;
   scrollbar-width: thin;
 }
 
@@ -3113,7 +3118,7 @@ body.edit-mode .rainbow-glow-wrap:hover {
 
 /* Lift footer cleanly above the floating Master Dock while editing! */
 body.edit-mode .rainbow-footer {
-  padding-bottom: 72px;
+  padding-bottom: 92px;
 }
 
 .rainbow-glow-img {

@@ -106,11 +106,8 @@
       cursorLabel: 'cover 👋',
       heroSubtitle:
         'selected design, visual stories, and digital projects — curated into an interactive, editable portfolio.',
-      heroPrimaryCta: 'table of contents',
-      heroSecondaryCta: 'view works',
       availabilityText: 'portfolio edition 2026',
       availabilityOnline: true,
-      kaomoji: '(•‿•)',
       email: 'hello@yourdomain.com',
       location: 'bengaluru · ist',
       workType: 'personal portfolio',

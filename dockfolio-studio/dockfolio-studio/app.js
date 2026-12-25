@@ -8,7 +8,6 @@
   var GH_CONFIG_KEY = 'dockfolio_github_config_v1';
   var SESSION_AUTH_KEY = 'dockfolio_studio_master_auth';
   var SESSION_EDIT_KEY = 'dockfolio_studio_live_edit';
-  var KAOMOJIS = ['(•‿•)', '(˘▾˘)', '(ᵔᴥᵔ)', '(•̀ᴗ•́)و', '(￣▽￣)', '(◕‿◕)'];
 
   var THEME_PRESETS = {
     dockfolio: { name: 'dockfolio', bg: '#f3f3f1', surface: '#ffffff', ink: '#111111', muted: '#6b6b6b', accentBlue: '#2b7bf4', accentYellow: '#ffe266' },
@@ -259,9 +258,12 @@
       if (!saved || typeof saved !== 'object') return fallback;
       return migrateStalePortfolioLabels(ensureTheme(Object.assign({}, fallback, saved, {
         auth: Object.assign({}, fallback.auth, saved.auth || {}),
-        site: Object.assign({}, fallback.site, saved.site || {}),
+        site: Object.assign({}, fallback.site, saved.site || {}, {
+          theme: Object.assign({}, (fallback.site && fallback.site.theme) || {}, (saved.site && saved.site.theme) || {})
+        }),
         about: Object.assign({}, fallback.about, saved.about || {}),
         contents: Object.assign({}, fallback.contents, saved.contents || {}),
+        worksPage: Object.assign({}, fallback.worksPage, saved.worksPage || {}),
         contact: Object.assign({}, fallback.contact, saved.contact || {})
       })));
     } catch (e) {
@@ -546,8 +548,20 @@
           obs.unobserve(entry.target);
         }
       });
-    }, { threshold: 0.08, rootMargin: '0px 0px -30px 0px' });
-    targets.forEach(function (el) { obs.observe(el); });
+    }, { threshold: 0.02, rootMargin: '0px 0px 80px 0px' });
+    targets.forEach(function (el) {
+      var rect = el.getBoundingClientRect();
+      if (el.closest('.layout-carousel') || el.closest('.work-marquee-wrap') || rect.top < window.innerHeight * 1.02) {
+        el.classList.add('in-view');
+      } else {
+        obs.observe(el);
+      }
+    });
+    // Safety fallback so no card or section is ever stuck invisible
+    setTimeout(function () {
+      targets.forEach(function (el) { el.classList.add('in-view'); });
+      obs.disconnect();
+    }, 550);
   }
 
   /* ---------- GitHub Config & Publish API ---------- */
