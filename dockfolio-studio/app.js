@@ -50,6 +50,13 @@
     }
   }
 
+  var WORK_LAYOUTS = [
+    { id: 'stack', label: 'stack' },
+    { id: 'carousel', label: 'carousel' },
+    { id: 'marquee', label: 'auto slide' },
+    { id: 'folder-grid', label: 'folders' }
+  ];
+
   var PAGE_ANIMS = [
     { id: 'none', label: 'none' },
     { id: 'slide-up', label: 'slide up' },
@@ -195,6 +202,47 @@
     return data;
   }
 
+  function migrateStalePortfolioLabels(data) {
+    var changed = false;
+    if (data.contents && Array.isArray(data.contents.items)) {
+      var filtered = data.contents.items.filter(function (it) {
+        var t = String(it && it.title || '').toLowerCase().trim();
+        var l = String(it && it.link || '').toLowerCase().trim();
+        var isAbout = (t === 'about me' && l === 'about.html');
+        var isCta = ((t === 'contact & cta' || t === 'contact') && l === 'contact.html');
+        if (isAbout || isCta) { changed = true; return false; }
+        return true;
+      });
+      if (changed) {
+        data.contents.items = filtered.map(function (it, idx) {
+          return Object.assign({}, it, { num: String(idx + 1).padStart(2, '0') });
+        });
+      }
+      if (/chapter/i.test(data.contents.statusText || '')) {
+        data.contents.statusText = data.contents.items.length + ' works · editable in master studio';
+        changed = true;
+      }
+      if (/cover → about → contents/i.test(data.contents.noteText || '')) {
+        data.contents.noteText = 'click any row to open case study';
+        changed = true;
+      }
+    }
+    if (data.contact && /chapter/i.test(data.contact.ctaEyebrow || '')) {
+      data.contact.ctaEyebrow = 'say hello';
+      changed = true;
+    }
+    if (data.about && Array.isArray(data.about.paragraphs)) {
+      data.about.paragraphs = data.about.paragraphs.map(function (p) {
+        if (/chapter/i.test(p || '')) { changed = true; return p.replace(/chapters?/gi, 'work'); }
+        return p;
+      });
+    }
+    if (changed) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
+    }
+    return data;
+  }
+
   function loadData() {
     var fallback = ensureTheme(deepClone(window.DEFAULT_PORTFOLIO_DATA || {}));
     try {
@@ -202,75 +250,115 @@
       if (!raw) return fallback;
       var saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return fallback;
-      return ensureTheme(Object.assign({}, fallback, saved, {
+      return migrateStalePortfolioLabels(ensureTheme(Object.assign({}, fallback, saved, {
         auth: Object.assign({}, fallback.auth, saved.auth || {}),
         site: Object.assign({}, fallback.site, saved.site || {}),
         about: Object.assign({}, fallback.about, saved.about || {}),
         contents: Object.assign({}, fallback.contents, saved.contents || {}),
         contact: Object.assign({}, fallback.contact, saved.contact || {})
-      }));
+      })));
     } catch (e) {
       return fallback;
     }
   }
 
-  /* ---------- Undo / Redo History Stack ---------- */
-  var undoStack = [];
-  var redoStack = [];
+  /* ---------- Persistent Undo / Redo History Stack ---------- */
+  var UNDO_KEY = 'dockfolio_studio_undo_v1';
+  var REDO_KEY = 'dockfolio_studio_redo_v1';
   var MAX_HISTORY = 40;
   var suppressHistory = false;
 
-  function recordUndoSnapshot() {
-    if (suppressHistory) return;
+  function readStack(key) {
+    try { var r = sessionStorage.getItem(key); return r ? JSON.parse(r) : []; } catch (e) { return []; }
+  }
+  function writeStack(key, arr) {
     try {
-      var prev = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
-      if (undoStack.length && undoStack[undoStack.length - 1] === prev) return;
-      undoStack.push(prev);
-      if (undoStack.length > MAX_HISTORY) undoStack.shift();
-      redoStack = [];
-    } catch (e) {}
+      while (arr.length > MAX_HISTORY) arr.shift();
+      sessionStorage.setItem(key, JSON.stringify(arr));
+    } catch (e) {
+      // If sessionStorage quota is tight (large uploaded images), keep fewer snapshots
+      try { sessionStorage.setItem(key, JSON.stringify(arr.slice(-8))); } catch (e2) {}
+    }
+  }
+  var undoStack = readStack(UNDO_KEY);
+  var redoStack = readStack(REDO_KEY);
+
+  function snapshotCurrentJson() {
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) return raw;
+      return JSON.stringify(ensureTheme(deepClone(window.DEFAULT_PORTFOLIO_DATA || {})));
+    } catch (e) { return ''; }
+  }
+
+  function recordUndoSnapshot(explicitPrevJson) {
+    if (suppressHistory) return;
+    var prev = explicitPrevJson != null ? explicitPrevJson : snapshotCurrentJson();
+    if (!prev) return;
+    if (undoStack.length && undoStack[undoStack.length - 1] === prev) return;
+    undoStack.push(prev);
+    redoStack = [];
+    writeStack(UNDO_KEY, undoStack);
+    writeStack(REDO_KEY, redoStack);
+  }
+
+  function updateDockHistoryButtons() {
+    var u = document.getElementById('dock-undo');
+    var r = document.getElementById('dock-redo');
+    if (u) { u.disabled = !undoStack.length; u.title = undoStack.length ? 'Undo (' + undoStack.length + ')' : 'Nothing to undo'; }
+    if (r) { r.disabled = !redoStack.length; r.title = redoStack.length ? 'Redo (' + redoStack.length + ')' : 'Nothing to redo'; }
   }
 
   function performUndo() {
+    undoStack = readStack(UNDO_KEY);
     if (!undoStack.length) { showToast('nothing to undo'); return; }
     try {
-      var current = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
+      var current = snapshotCurrentJson();
       redoStack.push(current);
       var prev = undoStack.pop();
+      writeStack(UNDO_KEY, undoStack);
+      writeStack(REDO_KEY, redoStack);
       suppressHistory = true;
       localStorage.setItem(STORAGE_KEY, prev);
       suppressHistory = false;
       rerenderCurrentPage();
-      if (document.getElementById('ds-customize-drawer').classList.contains('open')) populateCustomizeDrawer();
+      var dr = document.getElementById('ds-customize-drawer');
+      if (dr && dr.classList.contains('open')) populateCustomizeDrawer();
+      updateDockHistoryButtons();
       showToast('undone ↩');
     } catch (e) { suppressHistory = false; }
   }
 
   function performRedo() {
+    redoStack = readStack(REDO_KEY);
     if (!redoStack.length) { showToast('nothing to redo'); return; }
     try {
-      var current = localStorage.getItem(STORAGE_KEY) || JSON.stringify(loadData());
+      var current = snapshotCurrentJson();
       undoStack.push(current);
       var next = redoStack.pop();
+      writeStack(UNDO_KEY, undoStack);
+      writeStack(REDO_KEY, redoStack);
       suppressHistory = true;
       localStorage.setItem(STORAGE_KEY, next);
       suppressHistory = false;
       rerenderCurrentPage();
-      if (document.getElementById('ds-customize-drawer').classList.contains('open')) populateCustomizeDrawer();
+      var dr = document.getElementById('ds-customize-drawer');
+      if (dr && dr.classList.contains('open')) populateCustomizeDrawer();
+      updateDockHistoryButtons();
       showToast('redone ↪');
     } catch (e) { suppressHistory = false; }
   }
 
-  function saveData(data, silent) {
+  function saveData(data, silent, skipSnapshot) {
     try {
       data.schemaVersion = 2;
       var serialized = JSON.stringify(data);
-      var current = localStorage.getItem(STORAGE_KEY);
-      if (current !== serialized) {
-        recordUndoSnapshot();
+      var prevRaw = snapshotCurrentJson();
+      if (prevRaw !== serialized) {
+        if (!skipSnapshot) recordUndoSnapshot(prevRaw);
         localStorage.setItem(STORAGE_KEY, serialized);
       }
-      renderMasterDock();
+      updateDockHistoryButtons();
       if (!silent) showToast('saved ✓');
       return true;
     } catch (e) {
@@ -290,7 +378,8 @@
     var root = document.documentElement;
     root.style.setProperty('--bg', t.bg || '#f3f3f1');
     root.style.setProperty('--surface', t.surface || '#ffffff');
-    root.style.setProperty('--surface-soft', (t.preset === 'midnight' || t.preset === 'neon' || t.bg === '#111318' || t.bg === '#0c0d10') ? '#20242f' : '#f9f9f7');
+    var isDark = (t.preset === 'midnight' || t.preset === 'neon' || t.preset === 'diwali' || t.preset === 'festive-night' || t.bg === '#111318' || t.bg === '#0c0d10' || t.bg === '#16111c' || t.bg === '#0f172a');
+    root.style.setProperty('--surface-soft', isDark ? 'rgba(255,255,255,0.08)' : '#f9f9f7');
     root.style.setProperty('--ink', t.ink || '#111111');
     root.style.setProperty('--muted', t.muted || '#6b6b6b');
     root.style.setProperty('--blue', t.accentBlue || data.site.accentBlue || '#2b7bf4');
@@ -302,12 +391,129 @@
     } else {
       root.style.setProperty('--font', FONT_STACKS[t.fontFamily] || FONT_STACKS.sans);
     }
-    root.style.setProperty('--line', (t.preset === 'midnight' || t.preset === 'neon' || t.bg === '#111318' || t.bg === '#0c0d10') ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)');
-    root.style.setProperty('--line-strong', (t.preset === 'midnight' || t.preset === 'neon' || t.bg === '#111318' || t.bg === '#0c0d10') ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)');
+    root.style.setProperty('--line', isDark ? 'rgba(255,255,255,0.14)' : 'rgba(0,0,0,0.09)');
+    root.style.setProperty('--line-strong', isDark ? 'rgba(255,255,255,0.24)' : 'rgba(0,0,0,0.16)');
     document.body.classList.toggle('no-dots', t.dotGrid === false);
     document.body.classList.toggle('no-rainbow', t.rainbowFooter === false);
     document.body.classList.remove('anim-slow', 'anim-normal', 'anim-snappy');
     document.body.classList.add('anim-' + (t.animSpeed || 'normal'));
+    applyAmbientEffect(t.effect || 'none');
+  }
+
+  /* ---------- Live Interactive Weather & Festival Ambient Effects ---------- */
+  var AMBIENT_THEMES = [
+    { id: 'none', label: 'none', icon: '○' },
+    { id: 'sunny', label: 'sunny', icon: '☀', palette: { bg: '#fffaf0', surface: '#ffffff', ink: '#1f1b14', muted: '#70634e', accentBlue: '#e67e22', accentYellow: '#ffd65c' } },
+    { id: 'rain', label: 'rain', icon: '🌧', palette: { bg: '#edf2f7', surface: '#ffffff', ink: '#13202e', muted: '#54687d', accentBlue: '#2563eb', accentYellow: '#fde047' } },
+    { id: 'snow', label: 'winter', icon: '❄', palette: { bg: '#f0f5fa', surface: '#ffffff', ink: '#132238', muted: '#5b6f86', accentBlue: '#0284c7', accentYellow: '#e0f2fe' } },
+    { id: 'autumn', label: 'autumn', icon: '🍂', palette: { bg: '#fbf3ea', surface: '#fffdf9', ink: '#2c1810', muted: '#7a5848', accentBlue: '#c2410c', accentYellow: '#fbbf24' } },
+    { id: 'diwali', label: 'diwali', icon: '🪔', palette: { bg: '#16111c', surface: '#221a2b', ink: '#fef3c7', muted: '#c4b5a0', accentBlue: '#f59e0b', accentYellow: '#fde047' } },
+    { id: 'holi', label: 'holi', icon: '🎨', palette: { bg: '#fff8fc', surface: '#ffffff', ink: '#1d1528', muted: '#6b5a78', accentBlue: '#ec4899', accentYellow: '#facc15' } },
+    { id: 'christmas', label: 'christmas', icon: '🎄', palette: { bg: '#f4f8f5', surface: '#ffffff', ink: '#13261b', muted: '#546b5d', accentBlue: '#dc2626', accentYellow: '#facc15' } },
+    { id: 'festive-night', label: 'eid / night', icon: '🌙', palette: { bg: '#0f172a', surface: '#1e293b', ink: '#f8fafc', muted: '#94a3b8', accentBlue: '#38bdf8', accentYellow: '#fcd34d' } }
+  ];
+
+  var fxRafId = null;
+  var fxActiveType = 'none';
+
+  function applyAmbientEffect(type) {
+    var eff = type || 'none';
+    if (eff === fxActiveType && (eff === 'none' || document.getElementById('ds-ambient-fx'))) return;
+    fxActiveType = eff;
+
+    if (fxRafId) { cancelAnimationFrame(fxRafId); fxRafId = null; }
+    ['ds-ambient-fx', 'ds-sun-glow', 'ds-fest-lights'].forEach(function (id) {
+      var old = document.getElementById(id); if (old) old.remove();
+    });
+    if (eff === 'none') return;
+
+    if (eff === 'sunny') {
+      var sun = document.createElement('div');
+      sun.id = 'ds-sun-glow'; sun.className = 'fx-sun-glow';
+      document.body.appendChild(sun);
+    }
+    if (eff === 'christmas' || eff === 'diwali') {
+      var bar = document.createElement('div');
+      bar.id = 'ds-fest-lights'; bar.className = 'fx-festival-lights';
+      var cols = eff === 'diwali'
+        ? ['#fbbf24', '#f97316', '#fde047', '#ec4899', '#fbbf24']
+        : ['#ef4444', '#22c55e', '#facc15', '#3b82f6', '#ef4444'];
+      var bulbs = '';
+      for (var bi = 0; bi < 16; bi++) {
+        var c = cols[bi % cols.length];
+        bulbs += '<span class="fx-bulb" style="background:' + c + ';color:' + c + ';"></span>';
+      }
+      bar.innerHTML = bulbs;
+      document.body.appendChild(bar);
+    }
+
+    var canvas = document.createElement('canvas');
+    canvas.id = 'ds-ambient-fx';
+    document.body.appendChild(canvas);
+    var ctx = canvas.getContext('2d');
+    function resize() { canvas.width = window.innerWidth; canvas.height = window.innerHeight; }
+    resize();
+    window.addEventListener('resize', resize);
+
+    var count = eff === 'rain' ? 95 : (eff === 'snow' || eff === 'christmas' ? 65 : 36);
+    var holiColors = ['#ec4899', '#facc15', '#06b6d4', '#a855f7', '#fb923c', '#22c55e'];
+    var autumnColors = ['#ea580c', '#f59e0b', '#b45309', '#dc2626'];
+    var parts = [];
+    for (var i = 0; i < count; i++) {
+      parts.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        r: eff === 'holi' ? 4 + Math.random() * 7 : (eff === 'autumn' ? 5 + Math.random() * 5 : 1.5 + Math.random() * 3.5),
+        vx: eff === 'rain' ? -2.2 : (Math.random() - 0.5) * 0.9,
+        vy: eff === 'rain' ? 9 + Math.random() * 7 : (eff === 'diwali' || eff === 'holi' || eff === 'sunny' ? -(0.3 + Math.random() * 0.7) : 0.7 + Math.random() * 1.4),
+        a: Math.random() * 6.28,
+        color: eff === 'holi' ? holiColors[i % holiColors.length] : (eff === 'autumn' ? autumnColors[i % autumnColors.length] : '#fff')
+      });
+    }
+
+    function tick() {
+      if (fxActiveType !== eff) return;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (var i = 0; i < parts.length; i++) {
+        var p = parts[i];
+        p.x += p.vx + (eff === 'snow' || eff === 'autumn' || eff === 'christmas' ? Math.sin(p.a) * 0.45 : 0);
+        p.y += p.vy;
+        p.a += 0.025;
+        if (p.y > canvas.height + 16) { p.y = -12; p.x = Math.random() * canvas.width; }
+        if (p.y < -16) { p.y = canvas.height + 12; p.x = Math.random() * canvas.width; }
+        if (p.x < -16) p.x = canvas.width + 12;
+        if (p.x > canvas.width + 16) p.x = -12;
+
+        ctx.save();
+        if (eff === 'rain') {
+          ctx.strokeStyle = 'rgba(59, 130, 246, 0.35)';
+          ctx.lineWidth = 1.4;
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - 4, p.y + 15); ctx.stroke();
+        } else if (eff === 'snow' || eff === 'christmas') {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.85)';
+          ctx.shadowColor = 'rgba(148, 163, 184, 0.35)'; ctx.shadowBlur = 4;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+        } else if (eff === 'diwali' || eff === 'sunny') {
+          ctx.fillStyle = eff === 'diwali' ? 'rgba(253, 224, 71, ' + (0.35 + 0.55 * Math.abs(Math.sin(p.a))) + ')' : 'rgba(245, 158, 11, ' + (0.2 + 0.35 * Math.abs(Math.sin(p.a))) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.9, 0, 6.28); ctx.fill();
+        } else if (eff === 'festive-night') {
+          ctx.fillStyle = 'rgba(252, 211, 77, ' + (0.25 + 0.7 * Math.abs(Math.sin(p.a))) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.75, 0, 6.28); ctx.fill();
+        } else if (eff === 'holi') {
+          ctx.globalAlpha = 0.28;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
+        } else if (eff === 'autumn') {
+          ctx.translate(p.x, p.y); ctx.rotate(p.a);
+          ctx.globalAlpha = 0.72;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * 0.5, 0, 0, 6.28); ctx.fill();
+        }
+        ctx.restore();
+      }
+      fxRafId = requestAnimationFrame(tick);
+    }
+    tick();
   }
 
   function setupScrollReveals(data) {
@@ -471,6 +677,25 @@
   /* ---------- Chrome, Master Dock & Slide-out Customize Drawer ---------- */
   function currentPage() { return document.body.getAttribute('data-page') || 'home'; }
 
+  function buildBgWorksMotion(data, sectionKey) {
+    var t = (data && data.site && data.site.theme) || {};
+    var map = t.bgWorks || {};
+    if (sectionKey && !map[sectionKey]) return '';
+    var list = (data && data.projects) || [];
+    if (!list.length) return '';
+    var tiles = list.concat(list).map(function (p) {
+      return '<div class="bg-work-tile"><img src="' + escapeHtml(p.cover) + '" alt="" /></div>';
+    }).join('');
+    var rev = list.slice().reverse();
+    var tilesRev = rev.concat(rev).map(function (p) {
+      return '<div class="bg-work-tile"><img src="' + escapeHtml(p.cover) + '" alt="" /></div>';
+    }).join('');
+    return '<div class="bg-work-motion" aria-hidden="true">' +
+      '<div class="bg-work-col scroll-up">' + tiles + '</div>' +
+      '<div class="bg-work-col scroll-down">' + tilesRev + '</div>' +
+      '</div>';
+  }
+
   function renderChrome() {
     var data = loadData(), site = data.site, page = currentPage(), unlocked = isUnlocked();
     var headerHost = document.getElementById('site-header');
@@ -609,6 +834,12 @@
           '</div>'
         : '') +
       '  </div>' +
+      '  <div class="drawer-group"><label>weather &amp; festival themes (live fx)</label>' +
+      '    <div class="fx-grid">' + AMBIENT_THEMES.map(function (am) {
+        return '<button type="button" class="fx-btn ' + ((t.effect || 'none') === am.id ? 'active' : '') + '" data-effect="' + am.id + '"><span>' + am.icon + '</span><span>' + escapeHtml(am.label) + '</span></button>';
+      }).join('') + '</div>' +
+      '    <label class="toggle-row" style="text-transform:none;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;"><span>also switch colors to match</span><input type="checkbox" id="drawer-fx-colors" checked /></label>' +
+      '  </div>' +
       '  <div class="drawer-group"><label>one-click color themes</label><div class="preset-grid">' + presetBtns + '</div></div>' +
       '  <div class="drawer-group"><label>custom colors (1-click or pick)</label>' +
       '    <div class="quick-swatch-row">' +
@@ -656,6 +887,16 @@
       '    <label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>dot-grid background</span><input type="checkbox" id="drawer-dots" ' + (t.dotGrid !== false ? 'checked' : '') + ' /></label>' +
       '    <label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>rainbow footer glow</span><input type="checkbox" id="drawer-rainbow" ' + (t.rainbowFooter !== false ? 'checked' : '') + ' /></label>' +
       '  </div>' +
+      '  <div class="drawer-group"><label>works motion layout</label>' +
+      '    <div class="anim-picker-grid">' + WORK_LAYOUTS.map(function (wl) { return '<button type="button" class="anim-opt-btn ' + ((t.workLayout || 'stack') === wl.id ? 'active' : '') + '" data-wlayout="' + wl.id + '">' + wl.label + '</button>'; }).join('') + '</div>' +
+      '  </div>' +
+      '  <div class="drawer-group"><label>background work motion (add anywhere)</label>' +
+      ['cover', 'about', 'contents', 'work', 'cta'].map(function (sk) {
+        var on = Boolean(t.bgWorks && t.bgWorks[sk]);
+        var lbl = sk === 'work' ? 'behind works' : (sk === 'cta' ? 'behind cta / footer' : 'behind ' + sk);
+        return '<label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>' + lbl + '</span><input type="checkbox" data-bgwork="' + sk + '" ' + (on ? 'checked' : '') + ' /></label>';
+      }).join('') +
+      '  </div>' +
       '  <div class="drawer-group"><label>panel animation templates</label>' +
       '    <div class="anim-picker-grid">' + PAGE_ANIMS.map(function (pa) { return '<button type="button" class="anim-opt-btn ' + ((t.pageAnim || 'slide-up') === pa.id ? 'active' : '') + '" data-panim="' + pa.id + '">' + pa.label + '</button>'; }).join('') + '</div>' +
       '    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-top:7px;">' +
@@ -672,6 +913,17 @@
       '      <button type="button" class="add-pill" id="dr-add-shape">+ shape</button>' +
       '      <button type="button" class="add-pill" id="dr-add-block">+ text block</button>' +
       '    </div>' +
+      '  </div>' +
+      '  <div class="drawer-group"><label>cover title style</label>' +
+      '    <label class="toggle-row" style="text-transform:none;font-size:12px;font-weight:500;color:var(--muted);padding:0 0 4px;"><span>title size</span><span id="ht-size-val">' + (t.heroTitleSize || 4.4) + 'rem</span></label>' +
+      '    <input type="range" id="drawer-ht-size" min="2" max="6.5" step="0.1" value="' + (t.heroTitleSize || 4.4) + '" style="width:100%;margin-bottom:8px;" />' +
+      '    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;margin-bottom:8px;">' +
+      ['left', 'center', 'right'].map(function (al) { return '<button type="button" class="anim-opt-btn ' + ((t.heroAlign || 'center') === al ? 'active' : '') + '" data-halign="' + al + '">' + al + '</button>'; }).join('') +
+      '    </div>' +
+      '    <div class="color-chip-hex"><span>title color (hex)</span><div class="color-chip-hex-row">' +
+      '      <input type="color" id="drawer-ht-col" value="' + escapeHtml(t.heroTitleColor || t.ink || '#111111') + '" />' +
+      '      <input type="text" class="color-hex-input" id="drawer-ht-hex" value="' + escapeHtml(t.heroTitleColor || t.ink || '#111111') + '" maxlength="7" />' +
+      '    </div></div>' +
       '  </div>' +
       '  <div class="drawer-group"><label>reset layout</label><button type="button" class="pill-btn secondary small" id="dr-reset-hero-pos" style="width:100%;">center hero text box</button></div>' +
       '  <div class="drawer-group"><label>open full dashboard</label><a class="pill-btn secondary small" href="admin.html" style="width:100%;">⊞ open master studio &amp; github</a></div>' +
@@ -693,6 +945,21 @@
       btn.onclick = function () {
         var latest = loadData(); latest.site.logoMode = btn.getAttribute('data-lmode');
         saveData(latest); renderChrome(); populateCustomizeDrawer();
+      };
+    });
+    drawer.querySelectorAll('[data-effect]').forEach(function (btn) {
+      btn.onclick = function () {
+        var eff = btn.getAttribute('data-effect'), latest = loadData();
+        latest.site.theme.effect = eff;
+        var matchColors = document.getElementById('drawer-fx-colors') && document.getElementById('drawer-fx-colors').checked;
+        var meta = AMBIENT_THEMES.find(function (x) { return x.id === eff; });
+        if (matchColors && meta && meta.palette) {
+          latest.site.theme = Object.assign({}, latest.site.theme, meta.palette, { preset: eff, effect: eff });
+          latest.site.accentBlue = meta.palette.accentBlue;
+          latest.site.accentYellow = meta.palette.accentYellow;
+        }
+        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer();
+        showToast(eff === 'none' ? 'ambient effect off' : 'theme: ' + (meta ? meta.label : eff) + ' ✨');
       };
     });
     drawer.querySelectorAll('[data-preset]').forEach(function (btn) {
@@ -774,6 +1041,23 @@
     document.getElementById('drawer-rainbow').onchange = function () {
       var latest = loadData(); latest.site.theme.rainbowFooter = this.checked; applyTheme(latest); saveData(latest);
     };
+    drawer.querySelectorAll('[data-wlayout]').forEach(function (btn) {
+      btn.onclick = function () {
+        var wl = btn.getAttribute('data-wlayout'), latest = loadData();
+        latest.site.theme.workLayout = wl;
+        saveData(latest, true); populateCustomizeDrawer(); rerenderCurrentPage();
+        showToast('works layout: ' + wl + ' ✓');
+      };
+    });
+    drawer.querySelectorAll('[data-bgwork]').forEach(function (chk) {
+      chk.onchange = function () {
+        var sk = chk.getAttribute('data-bgwork'), latest = loadData();
+        latest.site.theme.bgWorks = latest.site.theme.bgWorks || {};
+        latest.site.theme.bgWorks[sk] = chk.checked;
+        saveData(latest); rerenderCurrentPage(); populateCustomizeDrawer();
+        showToast((chk.checked ? 'added' : 'removed') + ' scrolling works behind ' + sk);
+      };
+    });
     drawer.querySelectorAll('[data-panim]').forEach(function (btn) {
       btn.onclick = function () {
         var latest = loadData(); latest.site.theme.pageAnim = btn.getAttribute('data-panim');
@@ -817,6 +1101,41 @@
     document.getElementById('dr-add-toc').onclick = function () { quickAddTocChapter(); };
     document.getElementById('dr-add-video').onclick = function () { quickAddCustomBlock('video'); };
     document.getElementById('dr-add-shape').onclick = function () { quickAddCustomBlock('shape'); };
+    document.getElementById('drawer-ht-size').oninput = function () {
+      var val = parseFloat(this.value) || 4.4;
+      document.getElementById('ht-size-val').textContent = val + 'rem';
+      var h1 = document.querySelector('.hero-title');
+      if (h1) h1.style.fontSize = val + 'rem';
+    };
+    document.getElementById('drawer-ht-size').onchange = function () {
+      var latest = loadData(); latest.site.theme.heroTitleSize = parseFloat(this.value) || 4.4;
+      saveData(latest, true); showToast('title size saved ✓');
+    };
+    drawer.querySelectorAll('[data-halign]').forEach(function (btn) {
+      btn.onclick = function () {
+        var al = btn.getAttribute('data-halign'), latest = loadData();
+        latest.site.theme.heroAlign = al;
+        saveData(latest); rerenderCurrentPage(); populateCustomizeDrawer();
+        showToast('title aligned ' + al + ' ✓');
+      };
+    });
+    var htCol = document.getElementById('drawer-ht-col'), htHex = document.getElementById('drawer-ht-hex');
+    if (htCol && htHex) {
+      htCol.oninput = function () {
+        htHex.value = htCol.value;
+        var h1 = document.querySelector('.hero-title'); if (h1) h1.style.color = htCol.value;
+      };
+      htCol.onchange = function () {
+        var latest = loadData(); latest.site.theme.heroTitleColor = htCol.value; saveData(latest, true);
+      };
+      htHex.oninput = function () {
+        var v = htHex.value.trim(); if (v && v[0] !== '#') v = '#' + v;
+        if (!/^#[0-9a-fA-F]{6}$/.test(v)) return;
+        htCol.value = v;
+        var h1 = document.querySelector('.hero-title'); if (h1) h1.style.color = v;
+        var latest = loadData(); latest.site.theme.heroTitleColor = v; saveData(latest, true);
+      };
+    }
     document.getElementById('dr-reset-hero-pos').onclick = function () {
       var latest = loadData(); latest.site.heroOffset = { x: 0, y: 0 };
       saveData(latest); rerenderCurrentPage(); showToast('hero text box centered ✓');
@@ -1134,8 +1453,20 @@
       (ghReady ? '<button type="button" class="dock-btn save" id="dock-publish-gh">↑ publish</button>' : '<button type="button" class="dock-btn save" id="dock-export-js">↓ save</button>') +
       '<button type="button" class="dock-btn" id="dock-lock">🔒</button>';
     document.getElementById('dock-toggle-edit').onclick = function () { setLiveEdit(!isLiveEditOn()); };
-    document.getElementById('dock-undo').onclick = performUndo;
-    document.getElementById('dock-redo').onclick = performRedo;
+    var undoBtn = document.getElementById('dock-undo');
+    var redoBtn = document.getElementById('dock-redo');
+    // Prevent mousedown from stealing focus before click completes on Undo/Redo!
+    undoBtn.onmousedown = function (e) { e.preventDefault(); };
+    redoBtn.onmousedown = function (e) { e.preventDefault(); };
+    undoBtn.onclick = function () {
+      if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+      performUndo();
+    };
+    redoBtn.onclick = function () {
+      if (document.activeElement && document.activeElement.isContentEditable) document.activeElement.blur();
+      performRedo();
+    };
+    updateDockHistoryButtons();
     document.getElementById('dock-customize').onclick = function () {
       var d = document.getElementById('ds-customize-drawer');
       if (d && d.classList.contains('open')) closeCustomizeDrawer(); else openCustomizeDrawer();
@@ -1244,6 +1575,14 @@
         inner = '<div class="mac-window">' + windowBar(b.title || 'video.mp4') + '<div class="video-frame-wrap">' + toVideoEmbedHtml(b.videoUrl) + '</div>' + (b.body ? '<div style="padding:12px 18px;font-size:13.5px;color:var(--muted);" data-edit="customBlocks.' + idx + '.body">' + escapeHtml(b.body) + '</div>' : '') + '</div>';
       } else if (b.type === 'shape') {
         inner = '<div class="shape-block-wrap">' + renderShapeSvg(b) + '</div>';
+      } else if (b.type === 'reel') {
+        var reelList = (data.projects || []).concat(data.projects || []);
+        inner = '<div class="work-marquee-wrap" style="border-radius:var(--radius-win);"><div class="work-marquee-track">' +
+          reelList.map(function (p) {
+            return '<a class="mac-window work-marquee-card" style="width:260px;" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
+              '<div class="mac-window-body" style="aspect-ratio:16/10;"><img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" /></div></a>';
+          }).join('') +
+          '</div></div>';
       } else if (b.type === 'button') {
         inner = '<div class="cb-button-wrap"><a class="pill-btn primary" href="' + escapeHtml(b.url || 'contact.html') + '" data-edit="customBlocks.' + idx + '.label">' + escapeHtml(b.label || 'button') + '</a></div>';
       } else if (b.type === 'callout') {
@@ -1268,6 +1607,7 @@
       '      <button type="button" class="add-pill" data-add-block="image">+ image</button>' +
       '      <button type="button" class="add-pill" data-add-block="video">+ video</button>' +
       '      <button type="button" class="add-pill" data-add-block="shape">+ shape</button>' +
+      '      <button type="button" class="add-pill" data-add-block="reel">+ work reel</button>' +
       '      <button type="button" class="add-pill" data-add-block="button">+ button</button>' +
       '    </div>' +
       '  </div>' +
@@ -1574,7 +1914,9 @@
       '    <div class="contact-meta"><span data-edit="site.location">' + escapeHtml(s.location) + '</span><span>·</span><span data-edit="site.workType">' + escapeHtml(s.workType) + '</span><span>·</span><span data-edit="site.replyTime">' + escapeHtml(s.replyTime) + '</span></div>';
 
     return (
-      '<section class="contact-section dot-grid" id="contact"' + secBgStyle + '><div class="container">' +
+      '<section class="contact-section dot-grid" id="contact"' + secBgStyle + '>' +
+      buildBgWorksMotion(data, 'cta') +
+      '<div class="container">' +
       (c.ctaEyebrow ? '    <div style="margin-bottom:14px;"><span class="speech-pill" data-edit="contact.ctaEyebrow">' + escapeHtml(c.ctaEyebrow) + '</span></div>' : '') +
       '    <h2 class="contact-headline"><span data-edit="contact.headlinePrefix">' + escapeHtml(c.headlinePrefix) + '</span> <span class="yellow-highlight"' + hiStyle + ' data-edit="contact.highlightWord">' + escapeHtml(c.highlightWord) + '</span> <span data-edit="contact.headlineSuffix">' + escapeHtml(c.headlineSuffix) + '</span></h2>' +
       '    <p class="contact-intro" data-edit="contact.intro">' + escapeHtml(c.intro) + '</p>' +
@@ -1626,6 +1968,50 @@
   }
 
   /* ---------- Page Renderers ---------- */
+  function renderWorksCollectionHtml(list, allProjects, layout) {
+    var mode = layout || 'stack';
+    if (mode === 'folder-grid') {
+      var folders = list.map(function (p) {
+        var idx = allProjects.indexOf(p);
+        return '<div class="edit-host">' + chipBar('project', idx, false) +
+          '<a class="work-folder-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
+          '  <div class="work-folder-stack"><div class="work-folder-peek"><img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" /></div><div class="work-folder-front"></div></div>' +
+          '  <strong data-edit="projects.' + idx + '.name">' + escapeHtml(p.name) + '</strong>' +
+          '  <small>' + escapeHtml((p.tags || []).slice(0, 2).join(' · ')) + (p.year ? ' · ' + escapeHtml(p.year) : '') + '</small>' +
+          '</a></div>';
+      }).join('');
+      return '<div class="work-folder-grid">' + (folders || '<p style="text-align:center;color:var(--muted);">no works match.</p>') + '</div>';
+    }
+    if (mode === 'marquee' && list.length) {
+      var doubled = list.concat(list);
+      var track = doubled.map(function (p) {
+        return '<a class="mac-window work-marquee-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
+          windowBar(p.filename || p.slug + '.png') +
+          '<div class="mac-window-body" style="aspect-ratio:16/10;"><img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" /></div>' +
+          '<div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>' + escapeHtml(p.name) + '</strong><span class="tag-pill">' + escapeHtml(p.year || '') + '</span></div>' +
+          '</a>';
+      }).join('');
+      return '<div class="work-marquee-wrap"><div class="work-marquee-track">' + track + '</div></div>';
+    }
+    var entries = list.map(function (p) { return projectEntryHtml(p, allProjects.indexOf(p)); }).join('');
+    if (mode === 'carousel') {
+      return '<div class="work-carousel-shell">' +
+        '<div class="project-list layout-carousel" id="work-carousel-track">' + (entries || '<p style="text-align:center;color:var(--muted);">no works match.</p>') + '</div>' +
+        '<div class="carousel-nav-row"><button type="button" class="carousel-arrow-btn" id="car-prev" aria-label="Previous work">‹</button><button type="button" class="carousel-arrow-btn" id="car-next" aria-label="Next work">›</button></div>' +
+        '</div>';
+    }
+    return '<div class="project-list">' + (entries || '<p style="text-align:center;color:var(--muted);">no works match.</p>') + '</div>';
+  }
+
+  function bindCarouselControls(scope) {
+    var track = scope.querySelector('#work-carousel-track');
+    var prev = scope.querySelector('#car-prev');
+    var next = scope.querySelector('#car-next');
+    if (!track || !prev || !next) return;
+    prev.onclick = function () { track.scrollBy({ left: -Math.round(track.clientWidth * 0.78), behavior: 'smooth' }); };
+    next.onclick = function () { track.scrollBy({ left: Math.round(track.clientWidth * 0.78), behavior: 'smooth' }); };
+  }
+
   function renderHome(data) {
     var s = data.site, root = document.getElementById('page-root');
     var itemsHtml = (data.desktopItems || []).map(function (item, idx) {
@@ -1640,21 +2026,31 @@
     }).join('');
 
     var heroOff = s.heroOffset || { x: 0, y: 0 };
-    var heroCenterStyle = (heroOff.x || heroOff.y) ? ' style="transform:translate(' + (Number(heroOff.x) || 0) + 'px,' + (Number(heroOff.y) || 0) + 'px);"' : '';
-    var featuredProjects = (data.projects || []).map(projectEntryHtml).join('');
+    var ht = (s && s.theme) || {};
+    var heroAlign = ht.heroAlign || 'center';
+    var heroCenterStyles = [];
+    if (heroOff.x || heroOff.y) heroCenterStyles.push('transform:translate(' + (Number(heroOff.x) || 0) + 'px,' + (Number(heroOff.y) || 0) + 'px)');
+    heroCenterStyles.push('text-align:' + heroAlign);
+    var heroCenterStyle = ' style="' + heroCenterStyles.join(';') + ';"';
+    var heroTitleStyle = ' style="' + (ht.heroTitleSize ? 'font-size:' + ht.heroTitleSize + 'rem;' : '') + (ht.heroTitleColor ? 'color:' + escapeHtml(ht.heroTitleColor) + ';' : '') + '"';
+    var heroSubAlign = heroAlign === 'left' ? ' style="margin-left:0;"' : (heroAlign === 'right' ? ' style="margin-right:0;"' : '');
+    var heroBtnAlign = heroAlign === 'left' ? ' style="justify-content:flex-start;"' : (heroAlign === 'right' ? ' style="justify-content:flex-end;"' : '');
+    var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
+    var worksMarkup = renderWorksCollectionHtml(data.projects || [], data.projects || [], workLayout);
     root.innerHTML =
       '<section class="hero-canvas dot-grid" id="top">' +
+      buildBgWorksMotion(data, 'cover') +
       '  <div class="hero-edit-bar"><span style="font-size:11.5px;color:var(--muted);font-weight:600;">add:</span><button type="button" class="add-pill" data-add-desk="window">+ window</button><button type="button" class="add-pill" data-add-desk="folder">+ folder</button><button type="button" class="add-pill" data-add-desk="sticker">+ sticker</button><button type="button" class="add-pill" data-add-desk="swatch">+ swatch</button><button type="button" class="add-pill" data-add-desk="shape">+ shape</button></div>' +
       itemsHtml +
       '  <div class="hero-center" id="hero-center-box"' + heroCenterStyle + '>' +
       '    <button type="button" class="drag-move-handle hero-move-handle" id="hero-move-handle" title="Drag to move hero text box">⠿ move title box</button>' +
       '    <div class="figma-selection"><span class="figma-handle tl"></span><span class="figma-handle tr"></span><span class="figma-handle bl"></span><span class="figma-handle br"></span>' +
       '      <span class="figma-role-pill" data-edit="site.role">' + escapeHtml(s.role) + '</span>' +
-      '      <h1 class="hero-title" data-edit="site.brand">' + escapeHtml(s.brand) + '</h1>' +
+      '      <h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + escapeHtml(s.brand) + '</h1>' +
       '      <span class="figma-cursor-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="#111" stroke="#fff" stroke-width="1.5"><path d="M5 3l14 8-6 2-3 6z"/></svg><span class="figma-cursor-label" data-edit="site.cursorLabel">' + escapeHtml(s.cursorLabel) + '</span></span>' +
       '    </div>' +
-      '    <p class="hero-subtitle" data-edit="site.heroSubtitle">' + escapeHtml(s.heroSubtitle) + '</p>' +
-      '    <div class="btn-row"><a class="pill-btn primary" href="#contents" data-edit="site.heroPrimaryCta">' + escapeHtml(s.heroPrimaryCta) + '</a><a class="pill-btn secondary" href="#work" data-edit="site.heroSecondaryCta">' + escapeHtml(s.heroSecondaryCta) + '</a></div>' +
+      '    <p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + escapeHtml(s.heroSubtitle) + '</p>' +
+      '    <div class="btn-row"' + heroBtnAlign + '><a class="pill-btn primary" href="#contents" data-edit="site.heroPrimaryCta">' + escapeHtml(s.heroPrimaryCta) + '</a><a class="pill-btn secondary" href="#work" data-edit="site.heroSecondaryCta">' + escapeHtml(s.heroSecondaryCta) + '</a></div>' +
       '    <div class="hero-hint">tip: drag desktop cards around · click any folder to open that page</div>' +
       '  </div>' +
       '  <div class="mobile-hero-collage">' +
@@ -1663,18 +2059,19 @@
       }).join('') +
       '  </div>' +
       '</section>' +
-      '<section class="section" id="about"><div class="container"><div class="about-grid">' +
+      '<section class="section" id="about" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'about') + '<div class="container" style="position:relative;z-index:2;"><div class="about-grid">' +
       '  <div class="mac-window portrait-card">' + windowBar(data.about.photoFilename || 'photo-booth-001.jpg') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(data.about.photo) + '" alt="portrait" data-edit-img="about.photo" /></div></div>' +
       '  <div class="about-copy"><span class="speech-pill" style="margin-bottom:14px;">about me</span><h2 data-edit="about.heading">' + escapeHtml(data.about.heading) + '</h2><p data-edit="about.paragraphs.0">' + escapeHtml((data.about.paragraphs || [])[0] || '') + '</p><p data-edit="about.paragraphs.1">' + escapeHtml((data.about.paragraphs || [])[1] || '') + '</p><div style="margin-top:18px;"><a class="project-link" href="about.html">read full about me &amp; timeline →</a></div></div>' +
       '</div></div></section>' +
-      '<section class="section" id="contents"><div class="container"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">index · works</span><h2 data-edit="contents.heading">' + escapeHtml(data.contents.heading) + '</h2><p data-edit="contents.intro">' + escapeHtml(data.contents.intro) + '</p></div>' + contentsFinderHtml(data) + '<div style="text-align:center;margin-top:26px;"><a class="project-link" href="contents.html">open full contents page →</a></div></div></section>' +
-      '<section class="section" id="work"><div class="container"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">archive · works</span><h2>selected works</h2><p>hover any work in edit mode to duplicate, reorder, edit or delete.</p></div><div class="project-list">' + featuredProjects + '</div><div class="edit-add-row" style="max-width:780px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button></div><div style="text-align:center;margin-top:34px;"><a class="pill-btn secondary" href="work.html">view all works →</a></div></div></section>' +
+      '<section class="section" id="contents" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'contents') + '<div class="container" style="position:relative;z-index:2;"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">index · works</span><h2 data-edit="contents.heading">' + escapeHtml(data.contents.heading) + '</h2><p data-edit="contents.intro">' + escapeHtml(data.contents.intro) + '</p></div>' + contentsFinderHtml(data) + '<div style="text-align:center;margin-top:26px;"><a class="project-link" href="contents.html">open full contents page →</a></div></div></section>' +
+      '<section class="section" id="work" style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'work') + '<div class="container" style="position:relative;z-index:2;"><div class="section-header"><span class="speech-pill" style="margin-bottom:14px;">archive · works</span><h2>selected works</h2><p>hover any work in edit mode to duplicate, reorder, edit or delete.</p></div>' + worksMarkup + '<div class="edit-add-row" style="max-width:780px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button></div><div style="text-align:center;margin-top:34px;"><a class="pill-btn secondary" href="work.html">view all works →</a></div></div></section>' +
       customBlocksSectionHtml(data) +
       contactCtaHtml(data, false);
 
     attachDragHandlers(root.querySelector('.hero-canvas'));
     bindHeroCenterDrag();
     bindCustomBlockDrags(root);
+    bindCarouselControls(root);
     bindInteractiveControls(root);
   }
 
@@ -1780,9 +2177,11 @@
     function drawList(activeTag) {
       var filtered = (data.projects || []).filter(function (p) { return activeTag === 'all' || (p.tags || []).indexOf(activeTag) !== -1; });
       var filterHtml = ['all'].concat(allTags).map(function (t) { return '<button type="button" class="filter-btn ' + (t === activeTag ? 'active' : '') + '" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>'; }).join('');
-      var listHtml = filtered.map(function (p) { return projectEntryHtml(p, data.projects.indexOf(p)); }).join('');
-      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow">archive · ' + (data.projects || []).length + ' works</span><h1>selected works</h1><p>browse case studies by category, or edit/duplicate right in place.</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button></div><div class="project-list">' + (listHtml || '<p style="text-align:center;color:var(--muted);">no works match this filter.</p>') + '</div></div>' + contactCtaHtml(data, false);
+      var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
+      var listHtml = renderWorksCollectionHtml(filtered, data.projects || [], workLayout);
+      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow">archive · ' + (data.projects || []).length + ' works</span><h1>selected works</h1><p>browse case studies by category, or edit/duplicate right in place.</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button></div>' + listHtml + '</div>' + contactCtaHtml(data, false);
       root.querySelectorAll('.filter-btn').forEach(function (btn) { btn.addEventListener('click', function () { drawList(btn.getAttribute('data-tag')); }); });
+      bindCarouselControls(root);
       bindInteractiveControls(root);
       applyInlineEditAttributes();
     }
@@ -1889,8 +2288,12 @@
 
   document.addEventListener('DOMContentLoaded', rerenderCurrentPage);
 
+  /* Expose tiny API for admin.html */
   window.DockfolioStudio = {
     loadData: loadData, saveData: saveData, resetData: resetData, applyTheme: applyTheme,
+    performUndo: performUndo, performRedo: performRedo,
+    getUndoCount: function () { return readStack(UNDO_KEY).length; },
+    getRedoCount: function () { return readStack(REDO_KEY).length; },
     isUnlocked: isUnlocked, unlockSession: unlockSession, lockSession: lockSession,
     setLiveEdit: setLiveEdit, updateMasterPassword: updateMasterPassword,
     downloadDataJs: downloadDataJs, downloadJsonBackup: downloadJsonBackup,
