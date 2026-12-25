@@ -1488,6 +1488,7 @@
   function applyInlineEditAttributes() {
     var editing = isLiveEditOn();
     document.body.classList.toggle('edit-mode', editing);
+    ensureRichTextBar();
 
     document.querySelectorAll('[data-edit]').forEach(function (el) {
       if (editing) {
@@ -1497,7 +1498,10 @@
           el.__dsBound = true;
           el.addEventListener('blur', function () {
             var path = el.getAttribute('data-edit'), data = loadData();
-            setByPath(data, path, el.textContent.trim());
+            // Preserve rich formatting tags (bold, italic, underline, colors) if present!
+            var hasRichTags = /<(b|i|u|span|font|strong|em|mark)\b/i.test(el.innerHTML);
+            var val = hasRichTags ? el.innerHTML.trim() : el.textContent.trim();
+            setByPath(data, path, val);
             saveData(data);
           });
           el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && el.tagName !== 'P') { e.preventDefault(); el.blur(); } });
@@ -1522,6 +1526,132 @@
         });
       }
     });
+  }
+
+  /* ---------- Floating Rich-Text Selection Toolbar ---------- */
+  function ensureRichTextBar() {
+    var bar = document.getElementById('ds-richtext-bar');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'ds-richtext-bar';
+    bar.className = 'ds-richtext-bar';
+    bar.innerHTML =
+      '<button type="button" class="rt-btn" data-rt="bold" title="Bold (Ctrl+B)"><strong>B</strong></button>' +
+      '<button type="button" class="rt-btn" data-rt="italic" title="Italic (Ctrl+I)"><em>I</em></button>' +
+      '<button type="button" class="rt-btn" data-rt="underline" title="Underline (Ctrl+U)"><u>U</u></button>' +
+      '<span class="rt-sep"></span>' +
+      '<button type="button" class="rt-btn" data-rt="size-down" title="Decrease font size">A-</button>' +
+      '<button type="button" class="rt-btn" data-rt="size-up" title="Increase font size">A+</button>' +
+      '<span class="rt-sep"></span>' +
+      '<label class="rt-color-wrap" title="Text color"><span>A</span><input type="color" id="rt-fg" value="#2b7bf4" /></label>' +
+      '<label class="rt-color-wrap" title="Highlight color"><span>HL</span><input type="color" id="rt-bg" value="#ffe266" /></label>' +
+      '<span class="rt-sep"></span>' +
+      '<button type="button" class="rt-btn" data-rt="justifyLeft" title="Align left">←</button>' +
+      '<button type="button" class="rt-btn" data-rt="justifyCenter" title="Align center">≡</button>' +
+      '<button type="button" class="rt-btn" data-rt="justifyRight" title="Align right">→</button>' +
+      '<button type="button" class="rt-btn" data-rt="removeFormat" title="Clear formatting">Tx</button>';
+    document.body.appendChild(bar);
+
+    var savedRange = null;
+    function saveRange() {
+      var sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) savedRange = sel.getRangeAt(0).cloneRange();
+    }
+    function restoreRange() {
+      if (!savedRange) return;
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    }
+    function activeEditEl() {
+      var sel = window.getSelection();
+      if (!sel || !sel.anchorNode) return null;
+      var node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+      return node ? node.closest('[data-edit]') : null;
+    }
+    function persistRichEl(el) {
+      if (!el) return;
+      var path = el.getAttribute('data-edit');
+      if (!path) return;
+      var data = loadData();
+      setByPath(data, path, el.innerHTML.trim());
+      saveData(data, true);
+    }
+
+    // Keep text selection alive when clicking toolbar buttons!
+    bar.querySelectorAll('button').forEach(function (btn) {
+      btn.onmousedown = function (e) { e.preventDefault(); saveRange(); };
+      btn.onclick = function () {
+        restoreRange();
+        var cmd = btn.getAttribute('data-rt');
+        var el = activeEditEl();
+        if (cmd === 'size-up' || cmd === 'size-down') {
+          var target = el || document.querySelector('.hero-title');
+          if (target) {
+            var curPx = parseFloat(window.getComputedStyle(target).fontSize) || 24;
+            var nextPx = Math.max(12, Math.min(110, Math.round(curPx + (cmd === 'size-up' ? 4 : -4))));
+            target.style.fontSize = nextPx + 'px';
+            if (target.classList.contains('hero-title')) {
+              var d = loadData();
+              d.site.theme.heroTitleSize = +(nextPx / 16).toFixed(2);
+              saveData(d, true);
+            }
+            showToast('size: ' + nextPx + 'px');
+          }
+        } else if (cmd === 'justifyLeft' || cmd === 'justifyCenter' || cmd === 'justifyRight') {
+          var al = cmd.replace('justify', '').toLowerCase();
+          if (el && el.classList.contains('hero-title')) {
+            var hd = loadData(); hd.site.theme.heroAlign = al; saveData(hd, true);
+            rerenderCurrentPage(); showToast('aligned ' + al + ' ✓');
+          } else if (el) {
+            el.style.textAlign = al;
+            showToast('aligned ' + al + ' ✓');
+          }
+        } else {
+          try { document.execCommand(cmd, false, null); } catch (err) {}
+          persistRichEl(el);
+        }
+        saveRange();
+      };
+    });
+
+    var fg = document.getElementById('rt-fg');
+    var bg = document.getElementById('rt-bg');
+    fg.onmousedown = saveRange;
+    bg.onmousedown = saveRange;
+    fg.oninput = function () {
+      restoreRange();
+      try { document.execCommand('foreColor', false, fg.value); } catch (err) {}
+      persistRichEl(activeEditEl());
+    };
+    bg.oninput = function () {
+      restoreRange();
+      try { document.execCommand('hiliteColor', false, bg.value); } catch (err) {
+        try { document.execCommand('backColor', false, bg.value); } catch (err2) {}
+      }
+      persistRichEl(activeEditEl());
+    };
+
+    function updateBarPosition() {
+      if (!isLiveEditOn()) { bar.classList.remove('open'); return; }
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.toString().trim()) { bar.classList.remove('open'); return; }
+      var el = activeEditEl();
+      if (!el) { bar.classList.remove('open'); return; }
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) { bar.classList.remove('open'); return; }
+      saveRange();
+      bar.classList.add('open');
+      var top = Math.max(48, rect.top - bar.offsetHeight - 10);
+      var left = Math.max(12, Math.min(window.innerWidth - bar.offsetWidth - 12, rect.left + rect.width / 2 - bar.offsetWidth / 2));
+      bar.style.top = top + 'px';
+      bar.style.left = left + 'px';
+    }
+
+    document.addEventListener('selectionchange', updateBarPosition);
+    document.addEventListener('mouseup', function () { setTimeout(updateBarPosition, 10); });
+    document.addEventListener('keyup', function () { setTimeout(updateBarPosition, 10); });
+    return bar;
   }
 
   /* ---------- Shared HTML Helpers ---------- */
@@ -2046,11 +2176,10 @@
       '    <button type="button" class="drag-move-handle hero-move-handle" id="hero-move-handle" title="Drag to move hero text box">⠿ move title box</button>' +
       '    <div class="figma-selection"><span class="figma-handle tl"></span><span class="figma-handle tr"></span><span class="figma-handle bl"></span><span class="figma-handle br"></span>' +
       '      <span class="figma-role-pill" data-edit="site.role">' + escapeHtml(s.role) + '</span>' +
-      '      <h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + escapeHtml(s.brand) + '</h1>' +
+      '      <h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + (/<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.brand || '')) && !/<script|on\w+=/i.test(String(s.brand || '')) ? s.brand : escapeHtml(s.brand)) + '</h1>' +
       '      <span class="figma-cursor-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="#111" stroke="#fff" stroke-width="1.5"><path d="M5 3l14 8-6 2-3 6z"/></svg><span class="figma-cursor-label" data-edit="site.cursorLabel">' + escapeHtml(s.cursorLabel) + '</span></span>' +
       '    </div>' +
-      '    <p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + escapeHtml(s.heroSubtitle) + '</p>' +
-      '    <div class="btn-row"' + heroBtnAlign + '><a class="pill-btn primary" href="#contents" data-edit="site.heroPrimaryCta">' + escapeHtml(s.heroPrimaryCta) + '</a><a class="pill-btn secondary" href="#work" data-edit="site.heroSecondaryCta">' + escapeHtml(s.heroSecondaryCta) + '</a></div>' +
+      '    <p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + (/<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.heroSubtitle || '')) && !/<script|on\w+=/i.test(String(s.heroSubtitle || '')) ? s.heroSubtitle : escapeHtml(s.heroSubtitle)) + '</p>' +
       '    <div class="hero-hint">tip: drag desktop cards around · click any folder to open that page</div>' +
       '  </div>' +
       '  <div class="mobile-hero-collage">' +
