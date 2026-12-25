@@ -741,9 +741,40 @@
 
     var footerHost = document.getElementById('site-footer');
     if (footerHost) {
+      var fbg = (site.theme && site.theme.footerBg) || {};
+      var fMode = (site.theme && site.theme.rainbowFooter === false) ? 'none' : (fbg.mode || 'steps');
+      document.body.classList.toggle('footer-bg-none', fMode === 'none');
+
+      var fHeight = Number(fbg.height || 200);
+      var fBlur = fbg.blur != null ? Number(fbg.blur) : 22;
+      var c1 = fbg.c1 || '#ff00d4';
+      var c2 = fbg.c2 || '#ff7700';
+      var c3 = fbg.c3 || '#1976ff';
+      var fTextStyle = fbg.textColor ? ' style="color:' + escapeHtml(fbg.textColor) + ';"' : '';
+      var footerPadStyle = fMode === 'none' ? '' : ' style="padding-top:' + Math.max(60, fHeight - 40) + 'px;"';
+
+      var bgMarkup = '';
+      if (fMode === 'image' && fbg.imageUrl) {
+        bgMarkup = '<div class="rainbow-glow-wrap" id="footer-bg-click" title="Click to edit footer background"><img class="rainbow-glow-img" src="' + escapeHtml(fbg.imageUrl) + '" alt="" style="opacity:' + (fbg.opacity != null ? fbg.opacity : 0.9) + ';" /></div>';
+      } else if (fMode === 'solid') {
+        bgMarkup = '<div class="rainbow-glow-wrap" id="footer-bg-click" title="Click to edit footer background" style="background:' + escapeHtml(c3) + ';height:' + fHeight + 'px;top:auto;"></div>';
+      } else if (fMode === 'smooth') {
+        bgMarkup = '<div class="rainbow-glow-wrap" id="footer-bg-click" title="Click to edit footer background"><div style="position:absolute;left:-6%;right:-6%;bottom:-20px;height:' + fHeight + 'px;background:linear-gradient(180deg, transparent 0%, ' + escapeHtml(c1) + ' 32%, ' + escapeHtml(c2) + ' 62%, ' + escapeHtml(c3) + ' 100%);filter:blur(' + fBlur + 'px);opacity:0.9;"></div></div>';
+      } else if (fMode === 'steps') {
+        // Put blur on outer layer and clip-path on inner element so edges blur softly!
+        bgMarkup = '<div class="rainbow-glow-wrap" id="footer-bg-click" title="Click to edit footer background"><div class="rainbow-glow-blur-layer" style="height:' + fHeight + 'px;filter:blur(' + fBlur + 'px);"><div class="rainbow-glow" style="left:0;right:0;height:' + fHeight + 'px;background:linear-gradient(180deg, transparent 0%, ' + escapeHtml(c1) + ' 26%, ' + escapeHtml(c2) + ' 54%, ' + escapeHtml(c3) + ' 88%, ' + escapeHtml(c3) + ' 100%);"></div></div></div>';
+      }
+
       footerHost.innerHTML =
-        '<footer class="rainbow-footer"><div class="rainbow-glow" aria-hidden="true"></div>' +
-        '  <div class="footer-inner">' +
+        '<footer class="rainbow-footer"' + footerPadStyle + '>' +
+        bgMarkup +
+        '  <div class="footer-bg-edit-bar">' +
+        '    <button type="button" class="rt-btn" id="footer-bg-edit-btn" title="Edit footer background">✎ edit footer bg</button>' +
+        (fMode !== 'none'
+          ? '<button type="button" class="rt-btn" id="footer-bg-remove-btn" title="Remove background" style="background:#ef4444;">× remove</button>'
+          : '<button type="button" class="rt-btn" id="footer-bg-restore-btn" title="Show background" style="background:var(--blue);">+ show bg</button>') +
+        '  </div>' +
+        '  <div class="footer-inner"' + fTextStyle + '>' +
         '    <div class="footer-left"><span data-edit="site.copyright">' + escapeHtml(site.copyright) + '</span><span class="muted-white" data-edit="site.footerNote">' + escapeHtml(site.footerNote) + '</span></div>' +
         '    <div class="footer-links"><a href="index.html">home</a><a href="about.html">about</a><a href="contents.html">contents</a><a href="work.html">works</a><a href="contact.html">contact</a><a href="#top" id="back-to-top">top ↑</a><button type="button" id="footer-key-btn" class="footer-key-btn ' + (unlocked ? 'unlocked' : '') + '" title="Owner edit key" aria-label="Owner edit key">' + (unlocked ? '✎' : '🔑') + '</button></div>' +
         '  </div></footer>';
@@ -752,12 +783,122 @@
         if (isUnlocked()) openCustomizeDrawer();
         else openLoginModal();
       });
+      var fBgClick = document.getElementById('footer-bg-click');
+      if (fBgClick) fBgClick.onclick = function () { if (isLiveEditOn()) openFooterBgInspector(); };
+      var fEditBtn = document.getElementById('footer-bg-edit-btn');
+      if (fEditBtn) fEditBtn.onclick = openFooterBgInspector;
+      var fRemBtn = document.getElementById('footer-bg-remove-btn');
+      if (fRemBtn) fRemBtn.onclick = function () {
+        var latest = loadData();
+        latest.site.theme.rainbowFooter = false;
+        latest.site.theme.footerBg = Object.assign({}, latest.site.theme.footerBg || {}, { mode: 'none' });
+        saveData(latest); applyTheme(latest); renderChrome(); applyInlineEditAttributes(); showToast('footer background removed ✓');
+      };
+      var fResBtn = document.getElementById('footer-bg-restore-btn');
+      if (fResBtn) fResBtn.onclick = function () {
+        var latest = loadData();
+        latest.site.theme.rainbowFooter = true;
+        latest.site.theme.footerBg = Object.assign({}, latest.site.theme.footerBg || {}, { mode: 'steps' });
+        saveData(latest); applyTheme(latest); renderChrome(); applyInlineEditAttributes(); showToast('footer background restored ✓');
+      };
     }
     var oldFab = document.getElementById('ds-key-fab');
     if (oldFab) oldFab.remove();
     ensureLoginModal();
     ensureCustomizeDrawer();
     renderMasterDock();
+  }
+
+  function openFooterBgInspector() {
+    var existing = document.getElementById('ds-inspector-modal');
+    if (existing) existing.remove();
+    var data = loadData(), t = data.site.theme || {}, fbg = t.footerBg || {};
+    var curMode = t.rainbowFooter === false ? 'none' : (fbg.mode || 'steps');
+    var modal = document.createElement('div');
+    modal.id = 'ds-inspector-modal'; modal.className = 'modal-backdrop open';
+    modal.innerHTML =
+      '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="fb-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">edit-footer-background.app</div><div></div></div>' +
+      '<form class="form-body" id="fb-form">' +
+      '  <div class="field"><label>background style</label><select id="fb-mode">' +
+      '    <option value="steps" ' + (curMode === 'steps' ? 'selected' : '') + '>stepped rainbow gradient</option>' +
+      '    <option value="smooth" ' + (curMode === 'smooth' ? 'selected' : '') + '>smooth soft gradient</option>' +
+      '    <option value="solid" ' + (curMode === 'solid' ? 'selected' : '') + '>solid color band</option>' +
+      '    <option value="image" ' + (curMode === 'image' ? 'selected' : '') + '>custom uploaded image</option>' +
+      '    <option value="none" ' + (curMode === 'none' ? 'selected' : '') + '>none (remove background)</option>' +
+      '  </select></div>' +
+      '  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+      '    <button type="button" class="pill-btn secondary small" id="fb-upload-img">upload footer image</button>' +
+      (fbg.imageUrl ? '<button type="button" class="pill-btn danger small" id="fb-clear-img">remove image</button>' : '') +
+      '  </div>' +
+      '  <div class="admin-grid-2" style="grid-template-columns:1fr 1fr 1fr;">' +
+      '    <div class="field"><label>color 1</label><input type="color" id="fb-c1" value="' + escapeHtml(fbg.c1 || '#ff00d4') + '" style="height:38px;padding:3px;" /></div>' +
+      '    <div class="field"><label>color 2</label><input type="color" id="fb-c2" value="' + escapeHtml(fbg.c2 || '#ff7700') + '" style="height:38px;padding:3px;" /></div>' +
+      '    <div class="field"><label>color 3</label><input type="color" id="fb-c3" value="' + escapeHtml(fbg.c3 || '#1976ff') + '" style="height:38px;padding:3px;" /></div>' +
+      '  </div>' +
+      '  <div class="admin-grid-2">' +
+      '    <div class="field"><label>height (<span id="fb-h-val">' + (fbg.height || 200) + '</span>px)</label><input type="range" id="fb-height" min="70" max="320" value="' + (fbg.height || 200) + '" /></div>' +
+      '    <div class="field"><label>blur (<span id="fb-b-val">' + (fbg.blur != null ? fbg.blur : 22) + '</span>px)</label><input type="range" id="fb-blur" min="0" max="48" value="' + (fbg.blur != null ? fbg.blur : 22) + '" /></div>' +
+      '  </div>' +
+      '  <div class="field"><label>footer text color (optional)</label><div class="color-chip-hex-row"><input type="color" id="fb-tc-p" value="' + escapeHtml(fbg.textColor || (curMode === 'none' ? '#111111' : '#ffffff')) + '" style="width:32px;height:32px;padding:1px;" /><input class="color-hex-input" id="fb-tc-h" value="' + escapeHtml(fbg.textColor || '') + '" placeholder="auto" maxlength="7" /></div></div>' +
+      '  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:12px;">' +
+      '    <button type="submit" class="pill-btn primary small">save footer bg</button>' +
+      '    <div style="display:flex;gap:6px;">' +
+      '      <button type="button" class="pill-btn secondary small" id="fb-reset">reset rainbow</button>' +
+      '      <button type="button" class="pill-btn danger small" id="fb-remove">remove</button>' +
+      '    </div>' +
+      '  </div>' +
+      '</form></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    document.getElementById('fb-close').onclick = function () { modal.remove(); };
+    document.getElementById('fb-height').oninput = function () { document.getElementById('fb-h-val').textContent = this.value; };
+    document.getElementById('fb-blur').oninput = function () { document.getElementById('fb-b-val').textContent = this.value; };
+    var tcp = document.getElementById('fb-tc-p'), tch = document.getElementById('fb-tc-h');
+    tcp.oninput = function () { tch.value = tcp.value; };
+    tch.oninput = function () { var v = tch.value.trim(); if (v && v[0] !== '#') v = '#' + v; if (/^#[0-9a-fA-F]{6}$/.test(v)) tcp.value = v; };
+    document.getElementById('fb-upload-img').onclick = function () {
+      pickAndCompressImage(function (dataUrl) {
+        var d = loadData();
+        d.site.theme.rainbowFooter = true;
+        d.site.theme.footerBg = Object.assign({}, d.site.theme.footerBg || {}, { mode: 'image', imageUrl: dataUrl });
+        saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer image uploaded ✓');
+      }, 1400);
+    };
+    var clr = document.getElementById('fb-clear-img');
+    if (clr) clr.onclick = function () {
+      var d = loadData();
+      if (d.site.theme.footerBg) { d.site.theme.footerBg.imageUrl = ''; d.site.theme.footerBg.mode = 'steps'; }
+      saveData(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer image removed');
+    };
+    document.getElementById('fb-remove').onclick = function () {
+      var d = loadData();
+      d.site.theme.rainbowFooter = false;
+      d.site.theme.footerBg = Object.assign({}, d.site.theme.footerBg || {}, { mode: 'none' });
+      saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer background removed ✓');
+    };
+    document.getElementById('fb-reset').onclick = function () {
+      var d = loadData();
+      d.site.theme.rainbowFooter = true;
+      d.site.theme.footerBg = { mode: 'steps', c1: '#ff00d4', c2: '#ff7700', c3: '#1976ff', height: 200, blur: 22, textColor: '', imageUrl: '' };
+      saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer rainbow reset ✓');
+    };
+    document.getElementById('fb-form').onsubmit = function (e) {
+      e.preventDefault();
+      var d = loadData();
+      var mode = document.getElementById('fb-mode').value;
+      d.site.theme.rainbowFooter = mode !== 'none';
+      var txtHex = document.getElementById('fb-tc-h').value.trim();
+      d.site.theme.footerBg = Object.assign({}, d.site.theme.footerBg || {}, {
+        mode: mode,
+        c1: document.getElementById('fb-c1').value,
+        c2: document.getElementById('fb-c2').value,
+        c3: document.getElementById('fb-c3').value,
+        height: Number(document.getElementById('fb-height').value) || 200,
+        blur: Number(document.getElementById('fb-blur').value),
+        textColor: /^#?[0-9a-fA-F]{6}$/.test(txtHex) ? (txtHex[0] === '#' ? txtHex : '#' + txtHex) : ''
+      });
+      saveData(d); applyTheme(d); renderChrome(); applyInlineEditAttributes(); modal.remove(); showToast('footer background saved ✓');
+    };
   }
 
   function ensureLoginModal() {
@@ -886,6 +1027,7 @@
       '  <div class="drawer-group"><label>effects</label>' +
       '    <label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>dot-grid background</span><input type="checkbox" id="drawer-dots" ' + (t.dotGrid !== false ? 'checked' : '') + ' /></label>' +
       '    <label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>rainbow footer glow</span><input type="checkbox" id="drawer-rainbow" ' + (t.rainbowFooter !== false ? 'checked' : '') + ' /></label>' +
+      '    <button type="button" class="pill-btn secondary small" id="drawer-edit-footer-bg" style="width:100%;margin-top:4px;">✎ edit / remove footer bg</button>' +
       '  </div>' +
       '  <div class="drawer-group"><label>works motion layout</label>' +
       '    <div class="anim-picker-grid">' + WORK_LAYOUTS.map(function (wl) { return '<button type="button" class="anim-opt-btn ' + ((t.workLayout || 'stack') === wl.id ? 'active' : '') + '" data-wlayout="' + wl.id + '">' + wl.label + '</button>'; }).join('') + '</div>' +
@@ -1039,7 +1181,12 @@
       var latest = loadData(); latest.site.theme.dotGrid = this.checked; applyTheme(latest); saveData(latest);
     };
     document.getElementById('drawer-rainbow').onchange = function () {
-      var latest = loadData(); latest.site.theme.rainbowFooter = this.checked; applyTheme(latest); saveData(latest);
+      var latest = loadData(); latest.site.theme.rainbowFooter = this.checked;
+      latest.site.theme.footerBg = Object.assign({}, latest.site.theme.footerBg || {}, { mode: this.checked ? (latest.site.theme.footerBg && latest.site.theme.footerBg.mode !== 'none' ? latest.site.theme.footerBg.mode : 'steps') : 'none' });
+      applyTheme(latest); saveData(latest); renderChrome(); applyInlineEditAttributes();
+    };
+    document.getElementById('drawer-edit-footer-bg').onclick = function () {
+      closeCustomizeDrawer(); openFooterBgInspector();
     };
     drawer.querySelectorAll('[data-wlayout]').forEach(function (btn) {
       btn.onclick = function () {
@@ -1488,6 +1635,7 @@
   function applyInlineEditAttributes() {
     var editing = isLiveEditOn();
     document.body.classList.toggle('edit-mode', editing);
+    ensureRichTextBar();
 
     document.querySelectorAll('[data-edit]').forEach(function (el) {
       if (editing) {
@@ -1497,7 +1645,10 @@
           el.__dsBound = true;
           el.addEventListener('blur', function () {
             var path = el.getAttribute('data-edit'), data = loadData();
-            setByPath(data, path, el.textContent.trim());
+            // Preserve rich formatting tags (bold, italic, underline, colors) if present!
+            var hasRichTags = /<(b|i|u|span|font|strong|em|mark)\b/i.test(el.innerHTML);
+            var val = hasRichTags ? el.innerHTML.trim() : el.textContent.trim();
+            setByPath(data, path, val);
             saveData(data);
           });
           el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && el.tagName !== 'P') { e.preventDefault(); el.blur(); } });
@@ -1522,6 +1673,132 @@
         });
       }
     });
+  }
+
+  /* ---------- Floating Rich-Text Selection Toolbar ---------- */
+  function ensureRichTextBar() {
+    var bar = document.getElementById('ds-richtext-bar');
+    if (bar) return bar;
+    bar = document.createElement('div');
+    bar.id = 'ds-richtext-bar';
+    bar.className = 'ds-richtext-bar';
+    bar.innerHTML =
+      '<button type="button" class="rt-btn" data-rt="bold" title="Bold (Ctrl+B)"><strong>B</strong></button>' +
+      '<button type="button" class="rt-btn" data-rt="italic" title="Italic (Ctrl+I)"><em>I</em></button>' +
+      '<button type="button" class="rt-btn" data-rt="underline" title="Underline (Ctrl+U)"><u>U</u></button>' +
+      '<span class="rt-sep"></span>' +
+      '<button type="button" class="rt-btn" data-rt="size-down" title="Decrease font size">A-</button>' +
+      '<button type="button" class="rt-btn" data-rt="size-up" title="Increase font size">A+</button>' +
+      '<span class="rt-sep"></span>' +
+      '<label class="rt-color-wrap" title="Text color"><span>A</span><input type="color" id="rt-fg" value="#2b7bf4" /></label>' +
+      '<label class="rt-color-wrap" title="Highlight color"><span>HL</span><input type="color" id="rt-bg" value="#ffe266" /></label>' +
+      '<span class="rt-sep"></span>' +
+      '<button type="button" class="rt-btn" data-rt="justifyLeft" title="Align left">←</button>' +
+      '<button type="button" class="rt-btn" data-rt="justifyCenter" title="Align center">≡</button>' +
+      '<button type="button" class="rt-btn" data-rt="justifyRight" title="Align right">→</button>' +
+      '<button type="button" class="rt-btn" data-rt="removeFormat" title="Clear formatting">Tx</button>';
+    document.body.appendChild(bar);
+
+    var savedRange = null;
+    function saveRange() {
+      var sel = window.getSelection();
+      if (sel && sel.rangeCount > 0) savedRange = sel.getRangeAt(0).cloneRange();
+    }
+    function restoreRange() {
+      if (!savedRange) return;
+      var sel = window.getSelection();
+      sel.removeAllRanges();
+      sel.addRange(savedRange);
+    }
+    function activeEditEl() {
+      var sel = window.getSelection();
+      if (!sel || !sel.anchorNode) return null;
+      var node = sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement;
+      return node ? node.closest('[data-edit]') : null;
+    }
+    function persistRichEl(el) {
+      if (!el) return;
+      var path = el.getAttribute('data-edit');
+      if (!path) return;
+      var data = loadData();
+      setByPath(data, path, el.innerHTML.trim());
+      saveData(data, true);
+    }
+
+    // Keep text selection alive when clicking toolbar buttons!
+    bar.querySelectorAll('button').forEach(function (btn) {
+      btn.onmousedown = function (e) { e.preventDefault(); saveRange(); };
+      btn.onclick = function () {
+        restoreRange();
+        var cmd = btn.getAttribute('data-rt');
+        var el = activeEditEl();
+        if (cmd === 'size-up' || cmd === 'size-down') {
+          var target = el || document.querySelector('.hero-title');
+          if (target) {
+            var curPx = parseFloat(window.getComputedStyle(target).fontSize) || 24;
+            var nextPx = Math.max(12, Math.min(110, Math.round(curPx + (cmd === 'size-up' ? 4 : -4))));
+            target.style.fontSize = nextPx + 'px';
+            if (target.classList.contains('hero-title')) {
+              var d = loadData();
+              d.site.theme.heroTitleSize = +(nextPx / 16).toFixed(2);
+              saveData(d, true);
+            }
+            showToast('size: ' + nextPx + 'px');
+          }
+        } else if (cmd === 'justifyLeft' || cmd === 'justifyCenter' || cmd === 'justifyRight') {
+          var al = cmd.replace('justify', '').toLowerCase();
+          if (el && el.classList.contains('hero-title')) {
+            var hd = loadData(); hd.site.theme.heroAlign = al; saveData(hd, true);
+            rerenderCurrentPage(); showToast('aligned ' + al + ' ✓');
+          } else if (el) {
+            el.style.textAlign = al;
+            showToast('aligned ' + al + ' ✓');
+          }
+        } else {
+          try { document.execCommand(cmd, false, null); } catch (err) {}
+          persistRichEl(el);
+        }
+        saveRange();
+      };
+    });
+
+    var fg = document.getElementById('rt-fg');
+    var bg = document.getElementById('rt-bg');
+    fg.onmousedown = saveRange;
+    bg.onmousedown = saveRange;
+    fg.oninput = function () {
+      restoreRange();
+      try { document.execCommand('foreColor', false, fg.value); } catch (err) {}
+      persistRichEl(activeEditEl());
+    };
+    bg.oninput = function () {
+      restoreRange();
+      try { document.execCommand('hiliteColor', false, bg.value); } catch (err) {
+        try { document.execCommand('backColor', false, bg.value); } catch (err2) {}
+      }
+      persistRichEl(activeEditEl());
+    };
+
+    function updateBarPosition() {
+      if (!isLiveEditOn()) { bar.classList.remove('open'); return; }
+      var sel = window.getSelection();
+      if (!sel || sel.isCollapsed || !sel.toString().trim()) { bar.classList.remove('open'); return; }
+      var el = activeEditEl();
+      if (!el) { bar.classList.remove('open'); return; }
+      var rect = sel.getRangeAt(0).getBoundingClientRect();
+      if (!rect || (!rect.width && !rect.height)) { bar.classList.remove('open'); return; }
+      saveRange();
+      bar.classList.add('open');
+      var top = Math.max(48, rect.top - bar.offsetHeight - 10);
+      var left = Math.max(12, Math.min(window.innerWidth - bar.offsetWidth - 12, rect.left + rect.width / 2 - bar.offsetWidth / 2));
+      bar.style.top = top + 'px';
+      bar.style.left = left + 'px';
+    }
+
+    document.addEventListener('selectionchange', updateBarPosition);
+    document.addEventListener('mouseup', function () { setTimeout(updateBarPosition, 10); });
+    document.addEventListener('keyup', function () { setTimeout(updateBarPosition, 10); });
+    return bar;
   }
 
   /* ---------- Shared HTML Helpers ---------- */
@@ -2046,11 +2323,10 @@
       '    <button type="button" class="drag-move-handle hero-move-handle" id="hero-move-handle" title="Drag to move hero text box">⠿ move title box</button>' +
       '    <div class="figma-selection"><span class="figma-handle tl"></span><span class="figma-handle tr"></span><span class="figma-handle bl"></span><span class="figma-handle br"></span>' +
       '      <span class="figma-role-pill" data-edit="site.role">' + escapeHtml(s.role) + '</span>' +
-      '      <h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + escapeHtml(s.brand) + '</h1>' +
+      '      <h1 class="hero-title" data-edit="site.brand"' + heroTitleStyle + '>' + (/<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.brand || '')) && !/<script|on\w+=/i.test(String(s.brand || '')) ? s.brand : escapeHtml(s.brand)) + '</h1>' +
       '      <span class="figma-cursor-badge"><svg width="16" height="16" viewBox="0 0 24 24" fill="#111" stroke="#fff" stroke-width="1.5"><path d="M5 3l14 8-6 2-3 6z"/></svg><span class="figma-cursor-label" data-edit="site.cursorLabel">' + escapeHtml(s.cursorLabel) + '</span></span>' +
       '    </div>' +
-      '    <p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + escapeHtml(s.heroSubtitle) + '</p>' +
-      '    <div class="btn-row"' + heroBtnAlign + '><a class="pill-btn primary" href="#contents" data-edit="site.heroPrimaryCta">' + escapeHtml(s.heroPrimaryCta) + '</a><a class="pill-btn secondary" href="#work" data-edit="site.heroSecondaryCta">' + escapeHtml(s.heroSecondaryCta) + '</a></div>' +
+      '    <p class="hero-subtitle" data-edit="site.heroSubtitle"' + heroSubAlign + '>' + (/<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.heroSubtitle || '')) && !/<script|on\w+=/i.test(String(s.heroSubtitle || '')) ? s.heroSubtitle : escapeHtml(s.heroSubtitle)) + '</p>' +
       '    <div class="hero-hint">tip: drag desktop cards around · click any folder to open that page</div>' +
       '  </div>' +
       '  <div class="mobile-hero-collage">' +
