@@ -26,6 +26,26 @@
     rounded: "'SF Pro Rounded', 'Nunito', 'Segoe UI', system-ui, sans-serif"
   };
 
+  var GOOGLE_FONTS = [
+    'Inter', 'Plus Jakarta Sans', 'Space Grotesk', 'DM Sans',
+    'Poppins', 'Outfit', 'Syne', 'Bricolage Grotesque',
+    'Playfair Display', 'Fraunces', 'Instrument Serif', 'JetBrains Mono'
+  ];
+
+  function loadGoogleFont(name) {
+    if (!name) return;
+    var clean = String(name).trim();
+    if (!clean) return;
+    var id = 'ds-gfont-' + clean.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (!document.getElementById(id)) {
+      var link = document.createElement('link');
+      link.id = id;
+      link.rel = 'stylesheet';
+      link.href = 'https://fonts.googleapis.com/css2?family=' + encodeURIComponent(clean).replace(/%20/g, '+') + ':wght@400;500;600;700&display=swap';
+      document.head.appendChild(link);
+    }
+  }
+
   var PAGE_ANIMS = [
     { id: 'none', label: 'none' },
     { id: 'slide-up', label: 'slide up' },
@@ -219,7 +239,12 @@
     root.style.setProperty('--blue', t.accentBlue || data.site.accentBlue || '#2b7bf4');
     root.style.setProperty('--yellow', t.accentYellow || data.site.accentYellow || '#ffe266');
     root.style.setProperty('--radius-win', (t.radius != null ? t.radius : 14) + 'px');
-    root.style.setProperty('--font', FONT_STACKS[t.fontFamily] || FONT_STACKS.sans);
+    if (t.googleFont) {
+      loadGoogleFont(t.googleFont);
+      root.style.setProperty('--font', "'" + String(t.googleFont).replace(/'/g, '') + "', " + (FONT_STACKS[t.fontFamily] || FONT_STACKS.sans));
+    } else {
+      root.style.setProperty('--font', FONT_STACKS[t.fontFamily] || FONT_STACKS.sans);
+    }
     root.style.setProperty('--line', t.preset === 'midnight' ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.09)');
     root.style.setProperty('--line-strong', t.preset === 'midnight' ? 'rgba(255,255,255,0.22)' : 'rgba(0,0,0,0.16)');
     document.body.classList.toggle('no-dots', t.dotGrid === false);
@@ -407,6 +432,7 @@
         '    <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Menu">menu</button>' +
         '    <a href="index.html" class="menubar-brand menubar-brand-wrap">' + brandInner + '</a>' +
         '    <nav class="menubar-nav" aria-label="Primary">' +
+        '      <a href="index.html" class="' + (page === 'home' ? 'active' : '') + '">home</a>' +
         '      <a href="about.html" class="' + (page === 'about' ? 'active' : '') + '">about</a>' +
         '      <a href="contents.html" class="' + (page === 'contents' ? 'active' : '') + '">contents</a>' +
         '      <a href="work.html" class="' + (page === 'work' || page === 'project' ? 'active' : '') + '">works</a>' +
@@ -437,7 +463,7 @@
         '<footer class="rainbow-footer"><div class="rainbow-glow" aria-hidden="true"></div>' +
         '  <div class="footer-inner">' +
         '    <div class="footer-left"><span data-edit="site.copyright">' + escapeHtml(site.copyright) + '</span><span class="muted-white" data-edit="site.footerNote">' + escapeHtml(site.footerNote) + '</span></div>' +
-        '    <div class="footer-links"><a href="index.html">cover</a><a href="about.html">about</a><a href="contents.html">contents</a><a href="work.html">works</a><a href="contact.html">contact</a><a href="#top" id="back-to-top">top ↑</a><button type="button" id="footer-key-btn" class="footer-key-btn ' + (unlocked ? 'unlocked' : '') + '" title="Owner edit key" aria-label="Owner edit key">' + (unlocked ? '✎' : '🔑') + '</button></div>' +
+        '    <div class="footer-links"><a href="index.html">home</a><a href="about.html">about</a><a href="contents.html">contents</a><a href="work.html">works</a><a href="contact.html">contact</a><a href="#top" id="back-to-top">top ↑</a><button type="button" id="footer-key-btn" class="footer-key-btn ' + (unlocked ? 'unlocked' : '') + '" title="Owner edit key" aria-label="Owner edit key">' + (unlocked ? '✎' : '🔑') + '</button></div>' +
         '  </div></footer>';
       document.getElementById('back-to-top').addEventListener('click', function (e) { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
       document.getElementById('footer-key-btn').addEventListener('click', function () {
@@ -526,17 +552,45 @@
         : '') +
       '  </div>' +
       '  <div class="drawer-group"><label>one-click color themes</label><div class="preset-grid">' + presetBtns + '</div></div>' +
-      '  <div class="drawer-group"><label>custom colors</label>' +
+      '  <div class="drawer-group"><label>custom colors (1-click or pick)</label>' +
+      '    <div class="quick-swatch-row">' +
+      ['#2b7bf4', '#7c3aed', '#e11d48', '#d96b27', '#1f8a5b', '#0ea5e9', '#111111'].map(function (c) {
+        return '<button type="button" class="quick-swatch ' + (t.accentBlue === c ? 'active' : '') + '" data-qaccent="' + c + '" style="background:' + c + ';" title="Accent ' + c + '"></button>';
+      }).join('') +
+      '    </div>' +
+      '    <div class="quick-swatch-row" style="margin-bottom:8px;">' +
+      ['#f3f3f1', '#ffffff', '#f7f1e6', '#f3f1fa', '#eef3ef', '#edf4ff', '#111318'].map(function (c) {
+        return '<button type="button" class="quick-swatch ' + (t.bg === c ? 'active' : '') + '" data-qbg="' + c + '" style="background:' + c + ';" title="Background ' + c + '"></button>';
+      }).join('') +
+      '    </div>' +
       '    <div class="color-row">' +
-      '      <span class="color-chip">background <input type="color" data-tcolor="bg" value="' + escapeHtml(t.bg) + '"/></span>' +
-      '      <span class="color-chip">cards <input type="color" data-tcolor="surface" value="' + escapeHtml(t.surface) + '"/></span>' +
-      '      <span class="color-chip">text <input type="color" data-tcolor="ink" value="' + escapeHtml(t.ink) + '"/></span>' +
-      '      <span class="color-chip">accent <input type="color" data-tcolor="accentBlue" value="' + escapeHtml(t.accentBlue) + '"/></span>' +
-      '      <span class="color-chip">highlight <input type="color" data-tcolor="accentYellow" value="' + escapeHtml(t.accentYellow) + '"/></span>' +
-      '      <span class="color-chip">muted <input type="color" data-tcolor="muted" value="' + escapeHtml(t.muted) + '"/></span>' +
+      [
+        { key: 'bg', label: 'background' },
+        { key: 'surface', label: 'cards' },
+        { key: 'ink', label: 'text' },
+        { key: 'accentBlue', label: 'accent' },
+        { key: 'accentYellow', label: 'highlight' },
+        { key: 'muted', label: 'muted' }
+      ].map(function (c) {
+        var val = t[c.key] || '#111111';
+        return '<div class="color-chip-hex"><span>' + c.label + '</span><div class="color-chip-hex-row">' +
+          '<input type="color" data-tcolor="' + c.key + '" value="' + escapeHtml(val) + '"/>' +
+          '<input type="text" class="color-hex-input" data-thex="' + c.key + '" value="' + escapeHtml(val) + '" maxlength="7" placeholder="#000000"/>' +
+          '</div></div>';
+      }).join('') +
       '    </div>' +
       '  </div>' +
-      '  <div class="drawer-group"><label>font style</label><div class="drawer-btn-grid">' + fontBtns + '</div></div>' +
+      '  <div class="drawer-group"><label>font style (google fonts)</label>' +
+      '    <select id="drawer-gfont" style="width:100%;padding:7px 9px;border-radius:8px;border:1px solid var(--line-strong);background:var(--surface);color:var(--ink);font-size:12.5px;margin-bottom:6px;">' +
+      '      <option value="">system default (' + escapeHtml(t.fontFamily || 'sans') + ')</option>' +
+      GOOGLE_FONTS.map(function (gf) { return '<option value="' + escapeHtml(gf) + '" ' + (t.googleFont === gf ? 'selected' : '') + '>' + escapeHtml(gf) + '</option>'; }).join('') +
+      '    </select>' +
+      '    <div style="display:flex;gap:5px;margin-bottom:7px;">' +
+      '      <input type="text" id="drawer-gfont-custom" class="color-hex-input" placeholder="any google font (e.g. Caveat)" value="' + escapeHtml(t.googleFont || '') + '" style="font-family:var(--font);" />' +
+      '      <button type="button" class="add-pill" id="drawer-gfont-apply" style="padding:4px 10px;">use</button>' +
+      '    </div>' +
+      '    <div class="drawer-btn-grid">' + fontBtns + '</div>' +
+      '  </div>' +
       '  <div class="drawer-group"><label>card corners (<span id="rad-val">' + (t.radius != null ? t.radius : 14) + '</span>px)</label>' +
       '    <input type="range" id="drawer-radius" min="4" max="24" value="' + (t.radius != null ? t.radius : 14) + '" style="width:100%;" />' +
       '  </div>' +
@@ -561,6 +615,7 @@
       '      <button type="button" class="add-pill" id="dr-add-block">+ text block</button>' +
       '    </div>' +
       '  </div>' +
+      '  <div class="drawer-group"><label>reset layout</label><button type="button" class="pill-btn secondary small" id="dr-reset-hero-pos" style="width:100%;">center hero text box</button></div>' +
       '  <div class="drawer-group"><label>open full dashboard</label><a class="pill-btn secondary small" href="admin.html" style="width:100%;">⊞ open master studio &amp; github</a></div>' +
       '</div>';
 
@@ -590,19 +645,63 @@
         saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('theme: ' + p.name + ' ✓');
       };
     });
+    drawer.querySelectorAll('[data-qaccent]').forEach(function (btn) {
+      btn.onclick = function () {
+        var col = btn.getAttribute('data-qaccent'), latest = loadData();
+        latest.site.theme.accentBlue = col; latest.site.accentBlue = col; latest.site.theme.preset = 'custom';
+        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('accent color updated ✓');
+      };
+    });
+    drawer.querySelectorAll('[data-qbg]').forEach(function (btn) {
+      btn.onclick = function () {
+        var col = btn.getAttribute('data-qbg'), latest = loadData();
+        latest.site.theme.bg = col; latest.site.theme.preset = 'custom';
+        if (col === '#111318') { latest.site.theme.surface = '#1b1f27'; latest.site.theme.ink = '#f4f4f6'; latest.site.theme.muted = '#a1a7b5'; }
+        else { latest.site.theme.surface = '#ffffff'; latest.site.theme.ink = '#111111'; latest.site.theme.muted = '#6b6b6b'; }
+        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('background color updated ✓');
+      };
+    });
     drawer.querySelectorAll('[data-tcolor]').forEach(function (inp) {
       inp.oninput = function () {
         var k = inp.getAttribute('data-tcolor'), latest = loadData();
         latest.site.theme[k] = inp.value; latest.site.theme.preset = 'custom';
         if (k === 'accentBlue') latest.site.accentBlue = inp.value;
         if (k === 'accentYellow') latest.site.accentYellow = inp.value;
+        var hexBox = drawer.querySelector('[data-thex="' + k + '"]');
+        if (hexBox) hexBox.value = inp.value;
         applyTheme(latest); saveData(latest, true);
       };
     });
+    drawer.querySelectorAll('[data-thex]').forEach(function (inp) {
+      inp.oninput = function () {
+        var raw = inp.value.trim();
+        if (raw && raw[0] !== '#') raw = '#' + raw;
+        if (!/^#[0-9a-fA-F]{6}$/.test(raw)) return;
+        var k = inp.getAttribute('data-thex'), latest = loadData();
+        latest.site.theme[k] = raw; latest.site.theme.preset = 'custom';
+        if (k === 'accentBlue') latest.site.accentBlue = raw;
+        if (k === 'accentYellow') latest.site.accentYellow = raw;
+        var picker = drawer.querySelector('[data-tcolor="' + k + '"]');
+        if (picker) picker.value = raw;
+        applyTheme(latest); saveData(latest, true);
+      };
+    });
+    document.getElementById('drawer-gfont').onchange = function () {
+      var val = this.value, latest = loadData();
+      latest.site.theme.googleFont = val;
+      if (val) loadGoogleFont(val);
+      saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast(val ? 'font: ' + val + ' ✓' : 'using system font');
+    };
+    document.getElementById('drawer-gfont-apply').onclick = function () {
+      var val = document.getElementById('drawer-gfont-custom').value.trim(), latest = loadData();
+      latest.site.theme.googleFont = val;
+      if (val) loadGoogleFont(val);
+      saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast(val ? 'loaded google font: ' + val + ' ✓' : 'cleared google font');
+    };
     drawer.querySelectorAll('[data-font]').forEach(function (btn) {
       btn.onclick = function () {
         var fk = btn.getAttribute('data-font'), latest = loadData();
-        latest.site.theme.fontFamily = fk;
+        latest.site.theme.fontFamily = fk; latest.site.theme.googleFont = '';
         saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('font updated ✓');
       };
     });
@@ -660,6 +759,10 @@
     document.getElementById('dr-add-toc').onclick = function () { quickAddTocChapter(); };
     document.getElementById('dr-add-video').onclick = function () { quickAddCustomBlock('video'); };
     document.getElementById('dr-add-shape').onclick = function () { quickAddCustomBlock('shape'); };
+    document.getElementById('dr-reset-hero-pos').onclick = function () {
+      var latest = loadData(); latest.site.heroOffset = { x: 0, y: 0 };
+      saveData(latest); rerenderCurrentPage(); showToast('hero text box centered ✓');
+    };
     document.getElementById('dr-add-block').onclick = function () { quickAddCustomBlock('heading'); };
   }
 
@@ -748,7 +851,13 @@
     } else {
       bodyFields =
         '<div class="field"><label>title</label><input id="bi-title" value="' + escapeHtml(b.title || '') + '" /></div>' +
-        '<div class="field"><label>text</label><textarea id="bi-body">' + escapeHtml(b.body || '') + '</textarea></div>';
+        '<div class="field"><label>text</label><textarea id="bi-body">' + escapeHtml(b.body || '') + '</textarea></div>' +
+        '<div class="admin-grid-2">' +
+        '  <div class="field"><label>text color (hex)</label><div class="color-chip-hex-row"><input type="color" id="bi-text-color" value="' + escapeHtml(b.textColor || '#111111') + '" style="width:36px;height:36px;padding:2px;" /><input type="text" class="color-hex-input" id="bi-text-hex" value="' + escapeHtml(b.textColor || '#111111') + '" maxlength="7" /></div></div>' +
+        '  <div class="field"><label>box color (hex)</label><div class="color-chip-hex-row"><input type="color" id="bi-bg-color" value="' + escapeHtml(b.bgColor || (b.type === 'quote' ? '#ffe266' : '#ffffff')) + '" style="width:36px;height:36px;padding:2px;" /><input type="text" class="color-hex-input" id="bi-bg-hex" value="' + escapeHtml(b.bgColor || (b.type === 'quote' ? '#ffe266' : '#ffffff')) + '" maxlength="7" /></div></div>' +
+        '  <div class="field"><label>text alignment</label><select id="bi-align"><option value="left" ' + ((b.align || 'left') === 'left' ? 'selected' : '') + '>left</option><option value="center" ' + (b.align === 'center' ? 'selected' : '') + '>center</option><option value="right" ' + (b.align === 'right' ? 'selected' : '') + '>right</option></select></div>' +
+        '  <div class="field"><label>reset drag position</label><button type="button" class="pill-btn secondary small" id="bi-reset-pos" style="width:100%;">center / reset</button></div>' +
+        '</div>';
     }
 
     modal.innerHTML =
@@ -764,6 +873,21 @@
     document.body.appendChild(modal);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
     document.getElementById('bi-close').onclick = function () { modal.remove(); };
+    var resetPosBtn = document.getElementById('bi-reset-pos');
+    if (resetPosBtn) resetPosBtn.onclick = function () {
+      var latest = loadData();
+      latest.customBlocks[idx].offsetX = 0; latest.customBlocks[idx].offsetY = 0;
+      saveData(latest); modal.remove(); rerenderCurrentPage(); showToast('block position reset ✓');
+    };
+    [['bi-text-color', 'bi-text-hex'], ['bi-bg-color', 'bi-bg-hex']].forEach(function (pair) {
+      var pEl = document.getElementById(pair[0]), hEl = document.getElementById(pair[1]);
+      if (!pEl || !hEl) return;
+      pEl.oninput = function () { hEl.value = pEl.value; };
+      hEl.oninput = function () {
+        var v = hEl.value.trim(); if (v && v[0] !== '#') v = '#' + v;
+        if (/^#[0-9a-fA-F]{6}$/.test(v)) pEl.value = v;
+      };
+    });
     modal.querySelectorAll('[data-bshape]').forEach(function (sb) {
       sb.onclick = function () {
         modal.querySelectorAll('[data-bshape]').forEach(function (x) { x.classList.remove('active'); });
@@ -800,6 +924,9 @@
       } else {
         target.title = document.getElementById('bi-title').value;
         target.body = document.getElementById('bi-body').value;
+        target.textColor = document.getElementById('bi-text-color').value;
+        target.bgColor = document.getElementById('bi-bg-color').value;
+        target.align = document.getElementById('bi-align').value;
       }
       target.anim = document.getElementById('bi-anim').value;
       saveData(latest); modal.remove(); rerenderCurrentPage();
@@ -1040,8 +1167,15 @@
     var blocks = data.customBlocks || [];
     var items = blocks.map(function (b, idx) {
       var inner = '';
+      var styleParts = [];
+      if (b.offsetX || b.offsetY) styleParts.push('transform:translate(' + (Number(b.offsetX) || 0) + 'px,' + (Number(b.offsetY) || 0) + 'px)');
+      if (b.align) styleParts.push('text-align:' + escapeHtml(b.align));
+      var blockStyle = styleParts.length ? ' style="' + styleParts.join(';') + ';"' : '';
+      var colorStyle = (b.bgColor ? 'background:' + escapeHtml(b.bgColor) + ';' : '') + (b.textColor ? 'color:' + escapeHtml(b.textColor) + ';' : '');
+      var innerStyle = colorStyle ? ' style="' + colorStyle + '"' : '';
+
       if (b.type === 'quote') {
-        inner = '<div class="cb-quote" data-edit="customBlocks.' + idx + '.body">' + escapeHtml(b.body) + '</div>';
+        inner = '<div class="cb-quote"' + innerStyle + ' data-edit="customBlocks.' + idx + '.body">' + escapeHtml(b.body) + '</div>';
       } else if (b.type === 'image') {
         inner = '<div class="mac-window">' + windowBar(b.title || 'image.png') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(b.image || makePlaceholderSvg('image')) + '" alt="" data-edit-img="customBlocks.' + idx + '.image" /></div></div>';
       } else if (b.type === 'video') {
@@ -1051,11 +1185,13 @@
       } else if (b.type === 'button') {
         inner = '<div class="cb-button-wrap"><a class="pill-btn primary" href="' + escapeHtml(b.url || 'contact.html') + '" data-edit="customBlocks.' + idx + '.label">' + escapeHtml(b.label || 'button') + '</a></div>';
       } else if (b.type === 'callout') {
-        inner = '<div class="cb-callout"><h3 style="margin:0 0 8px;font-size:22px;letter-spacing:-0.03em;" data-edit="customBlocks.' + idx + '.title">' + escapeHtml(b.title) + '</h3><p style="margin:0;color:var(--muted);line-height:1.6;" data-edit="customBlocks.' + idx + '.body">' + escapeHtml(b.body) + '</p></div>';
+        inner = '<div class="cb-callout"' + innerStyle + '><h3 style="margin:0 0 8px;font-size:22px;letter-spacing:-0.03em;" data-edit="customBlocks.' + idx + '.title">' + escapeHtml(b.title) + '</h3><p style="margin:0;opacity:0.82;line-height:1.6;" data-edit="customBlocks.' + idx + '.body">' + escapeHtml(b.body) + '</p></div>';
       } else {
-        inner = '<div class="cb-heading"><h3 data-edit="customBlocks.' + idx + '.title">' + escapeHtml(b.title) + '</h3><p data-edit="customBlocks.' + idx + '.body">' + escapeHtml(b.body) + '</p></div>';
+        inner = '<div class="cb-heading"' + (colorStyle ? ' style="padding:16px 18px;border-radius:12px;' + colorStyle + '"' : '') + '><h3 data-edit="customBlocks.' + idx + '.title">' + escapeHtml(b.title) + '</h3><p style="opacity:0.82;" data-edit="customBlocks.' + idx + '.body">' + escapeHtml(b.body) + '</p></div>';
       }
-      return '<div class="custom-block edit-host' + elAnimClass(b) + '">' + chipBar('block', idx, true) + inner + '</div>';
+      var dragChip = '<span class="chip-btn drag-move-chip" data-block-drag="' + idx + '" title="Drag to move this box">⠿ move</span>';
+      var bar = chipBar('block', idx, true).replace('<div class="edit-chip-bar">', '<div class="edit-chip-bar">' + dragChip);
+      return '<div class="custom-block edit-host' + elAnimClass(b) + '" data-block-idx="' + idx + '"' + blockStyle + '>' + bar + inner + '</div>';
     }).join('');
 
     return (
@@ -1171,6 +1307,7 @@
         else if (q === 'add-para') { data.about.paragraphs.push('click here to write a new paragraph.'); saveData(data); rerenderCurrentPage(); }
         else if (q === 'add-skill') { data.about.skills.push('new skill'); saveData(data); rerenderCurrentPage(); }
         else if (q === 'add-exp') { data.about.experience.push({ role: 'new role', place: 'company / school', period: '2026' }); saveData(data); rerenderCurrentPage(); }
+        else if (q === 'edit-cta-section') openCtaSectionInspector();
         else if (q === 'add-cta') { data.contact.ctaButtons = data.contact.ctaButtons || []; data.contact.ctaButtons.push({ id: 'cta-' + Date.now(), label: 'new button', url: 'https://example.com', style: 'secondary' }); saveData(data); rerenderCurrentPage(); openCtaInspector(data.contact.ctaButtons.length - 1); }
         else if (q === 'add-social') { data.contact.socialLinks = data.contact.socialLinks || []; data.contact.socialLinks.push({ id: 'soc-' + Date.now(), platform: 'instagram', label: 'Instagram', url: 'https://instagram.com' }); saveData(data); rerenderCurrentPage(); openSocialInspector(data.contact.socialLinks.length - 1); }
         else if (q === 'sync-toc') {
@@ -1272,6 +1409,69 @@
     };
   }
 
+  function openCtaSectionInspector() {
+    var existing = document.getElementById('ds-inspector-modal');
+    if (existing) existing.remove();
+    var data = loadData(), c = data.contact, s = data.site;
+    var modal = document.createElement('div');
+    modal.id = 'ds-inspector-modal'; modal.className = 'modal-backdrop open';
+    modal.innerHTML =
+      '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="cs-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">customize-cta-section.app</div><div></div></div>' +
+      '<form class="form-body" id="cs-form">' +
+      '  <div class="field"><label>top badge text (leave blank to hide)</label><input id="cs-eyebrow" value="' + escapeHtml(c.ctaEyebrow || '') + '" /></div>' +
+      '  <div class="admin-grid-2" style="grid-template-columns:1fr 1fr 1fr;">' +
+      '    <div class="field"><label>prefix</label><input id="cs-pre" value="' + escapeHtml(c.headlinePrefix || '') + '" /></div>' +
+      '    <div class="field"><label>highlight</label><input id="cs-hi" value="' + escapeHtml(c.highlightWord || '') + '" /></div>' +
+      '    <div class="field"><label>suffix</label><input id="cs-suf" value="' + escapeHtml(c.headlineSuffix || '') + '" /></div>' +
+      '  </div>' +
+      '  <div class="field"><label>intro text</label><textarea id="cs-intro" style="min-height:66px;">' + escapeHtml(c.intro || '') + '</textarea></div>' +
+      '  <div class="admin-grid-2">' +
+      '    <div class="field"><label>highlight bg (hex)</label><div class="color-chip-hex-row"><input type="color" id="cs-hbg-p" value="' + escapeHtml(c.highlightBg || s.accentYellow || '#ffe266') + '" style="width:32px;height:32px;padding:1px;" /><input class="color-hex-input" id="cs-hbg-h" value="' + escapeHtml(c.highlightBg || s.accentYellow || '#ffe266') + '" maxlength="7" /></div></div>' +
+      '    <div class="field"><label>highlight text (hex)</label><div class="color-chip-hex-row"><input type="color" id="cs-htxt-p" value="' + escapeHtml(c.highlightText || '#111111') + '" style="width:32px;height:32px;padding:1px;" /><input class="color-hex-input" id="cs-htxt-h" value="' + escapeHtml(c.highlightText || '#111111') + '" maxlength="7" /></div></div>' +
+      '    <div class="field"><label>section bg (hex)</label><div class="color-chip-hex-row"><input type="color" id="cs-sbg-p" value="' + escapeHtml(c.sectionBg || (s.theme && s.theme.bg) || '#f3f3f1') + '" style="width:32px;height:32px;padding:1px;" /><input class="color-hex-input" id="cs-sbg-h" value="' + escapeHtml(c.sectionBg || (s.theme && s.theme.bg) || '#f3f3f1') + '" maxlength="7" /></div></div>' +
+      '    <div class="field"><label>show bottom info line</label><select id="cs-show-meta"><option value="1" ' + (c.showMeta !== false ? 'selected' : '') + '>show</option><option value="0" ' + (c.showMeta === false ? 'selected' : '') + '>hide</option></select></div>' +
+      '  </div>' +
+      '  <div class="admin-grid-2" style="grid-template-columns:1fr 1fr 1fr;">' +
+      '    <div class="field"><label>info 1</label><input id="cs-loc" value="' + escapeHtml(s.location || '') + '" /></div>' +
+      '    <div class="field"><label>info 2</label><input id="cs-wt" value="' + escapeHtml(s.workType || '') + '" /></div>' +
+      '    <div class="field"><label>info 3</label><input id="cs-rt" value="' + escapeHtml(s.replyTime || '') + '" /></div>' +
+      '  </div>' +
+      '  <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--line);padding-top:12px;">' +
+      '    <button type="submit" class="pill-btn primary small">save cta section</button>' +
+      '    <button type="button" class="pill-btn secondary small" id="cs-reset-col">reset colors</button>' +
+      '  </div>' +
+      '</form></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    document.getElementById('cs-close').onclick = function () { modal.remove(); };
+    [['cs-hbg-p', 'cs-hbg-h'], ['cs-htxt-p', 'cs-htxt-h'], ['cs-sbg-p', 'cs-sbg-h']].forEach(function (pair) {
+      var pEl = document.getElementById(pair[0]), hEl = document.getElementById(pair[1]);
+      pEl.oninput = function () { hEl.value = pEl.value; };
+      hEl.oninput = function () { var v = hEl.value.trim(); if (v && v[0] !== '#') v = '#' + v; if (/^#[0-9a-fA-F]{6}$/.test(v)) pEl.value = v; };
+    });
+    document.getElementById('cs-reset-col').onclick = function () {
+      var d = loadData(); d.contact.highlightBg = ''; d.contact.highlightText = ''; d.contact.sectionBg = '';
+      saveData(d); modal.remove(); rerenderCurrentPage(); showToast('cta colors reset ✓');
+    };
+    document.getElementById('cs-form').onsubmit = function (e) {
+      e.preventDefault();
+      var d = loadData();
+      d.contact.ctaEyebrow = document.getElementById('cs-eyebrow').value.trim();
+      d.contact.headlinePrefix = document.getElementById('cs-pre').value;
+      d.contact.highlightWord = document.getElementById('cs-hi').value;
+      d.contact.headlineSuffix = document.getElementById('cs-suf').value;
+      d.contact.intro = document.getElementById('cs-intro').value;
+      d.contact.highlightBg = document.getElementById('cs-hbg-p').value;
+      d.contact.highlightText = document.getElementById('cs-htxt-p').value;
+      d.contact.sectionBg = document.getElementById('cs-sbg-p').value;
+      d.contact.showMeta = document.getElementById('cs-show-meta').value === '1';
+      d.site.location = document.getElementById('cs-loc').value;
+      d.site.workType = document.getElementById('cs-wt').value;
+      d.site.replyTime = document.getElementById('cs-rt').value;
+      saveData(d); modal.remove(); rerenderCurrentPage(); showToast('cta section updated ✓');
+    };
+  }
+
   function contactCtaHtml(data, includeForm) {
     var c = data.contact, s = data.site;
     var ctaList = Array.isArray(c.ctaButtons) && c.ctaButtons.length ? c.ctaButtons : [
@@ -1304,15 +1504,22 @@
         '  </form></div>'
       : '';
 
+    var secBgStyle = c.sectionBg ? ' style="background-color:' + escapeHtml(c.sectionBg) + ';"' : '';
+    var hiStyle = (c.highlightBg || c.highlightText)
+      ? ' style="' + (c.highlightBg ? 'background:' + escapeHtml(c.highlightBg) + ';border-color:' + escapeHtml(c.highlightBg) + ';' : '') + (c.highlightText ? 'color:' + escapeHtml(c.highlightText) + ';' : '') + '"'
+      : '';
+    var metaRowHtml = c.showMeta === false ? '' :
+      '    <div class="contact-meta"><span data-edit="site.location">' + escapeHtml(s.location) + '</span><span>·</span><span data-edit="site.workType">' + escapeHtml(s.workType) + '</span><span>·</span><span data-edit="site.replyTime">' + escapeHtml(s.replyTime) + '</span></div>';
+
     return (
-      '<section class="contact-section dot-grid" id="contact"><div class="container">' +
+      '<section class="contact-section dot-grid" id="contact"' + secBgStyle + '><div class="container">' +
       (c.ctaEyebrow ? '    <div style="margin-bottom:14px;"><span class="speech-pill" data-edit="contact.ctaEyebrow">' + escapeHtml(c.ctaEyebrow) + '</span></div>' : '') +
-      '    <h2 class="contact-headline"><span data-edit="contact.headlinePrefix">' + escapeHtml(c.headlinePrefix) + '</span> <span class="yellow-highlight" data-edit="contact.highlightWord">' + escapeHtml(c.highlightWord) + '</span> <span data-edit="contact.headlineSuffix">' + escapeHtml(c.headlineSuffix) + '</span></h2>' +
+      '    <h2 class="contact-headline"><span data-edit="contact.headlinePrefix">' + escapeHtml(c.headlinePrefix) + '</span> <span class="yellow-highlight"' + hiStyle + ' data-edit="contact.highlightWord">' + escapeHtml(c.highlightWord) + '</span> <span data-edit="contact.headlineSuffix">' + escapeHtml(c.headlineSuffix) + '</span></h2>' +
       '    <p class="contact-intro" data-edit="contact.intro">' + escapeHtml(c.intro) + '</p>' +
       '    <div class="btn-row">' + ctaHtml + '</div>' +
       (socialHtml ? '    <div class="social-icons-row">' + socialHtml + '</div>' : '') +
-      '    <div class="edit-add-row" style="max-width:560px;"><button type="button" class="add-pill" data-quick="add-cta">+ add cta button</button><button type="button" class="add-pill" data-quick="add-social">+ add social icon</button></div>' +
-      '    <div class="contact-meta"><span data-edit="site.location">' + escapeHtml(s.location) + '</span><span>·</span><span data-edit="site.workType">' + escapeHtml(s.workType) + '</span><span>·</span><span data-edit="site.replyTime">' + escapeHtml(s.replyTime) + '</span></div>' +
+      '    <div class="edit-add-row" style="max-width:600px;"><button type="button" class="add-pill" data-quick="edit-cta-section">✎ customize cta</button><button type="button" class="add-pill" data-quick="add-cta">+ add cta button</button><button type="button" class="add-pill" data-quick="add-social">+ add social icon</button></div>' +
+      metaRowHtml +
       formHtml + '</div></section>'
     );
   }
@@ -1370,12 +1577,15 @@
       return '';
     }).join('');
 
+    var heroOff = s.heroOffset || { x: 0, y: 0 };
+    var heroCenterStyle = (heroOff.x || heroOff.y) ? ' style="transform:translate(' + (Number(heroOff.x) || 0) + 'px,' + (Number(heroOff.y) || 0) + 'px);"' : '';
     var featuredProjects = (data.projects || []).map(projectEntryHtml).join('');
     root.innerHTML =
       '<section class="hero-canvas dot-grid" id="top">' +
       '  <div class="hero-edit-bar"><span style="font-size:11.5px;color:var(--muted);font-weight:600;">add:</span><button type="button" class="add-pill" data-add-desk="window">+ window</button><button type="button" class="add-pill" data-add-desk="folder">+ folder</button><button type="button" class="add-pill" data-add-desk="sticker">+ sticker</button><button type="button" class="add-pill" data-add-desk="swatch">+ swatch</button><button type="button" class="add-pill" data-add-desk="shape">+ shape</button></div>' +
       itemsHtml +
-      '  <div class="hero-center">' +
+      '  <div class="hero-center" id="hero-center-box"' + heroCenterStyle + '>' +
+      '    <button type="button" class="drag-move-handle hero-move-handle" id="hero-move-handle" title="Drag to move hero text box">⠿ move title box</button>' +
       '    <div class="figma-selection"><span class="figma-handle tl"></span><span class="figma-handle tr"></span><span class="figma-handle bl"></span><span class="figma-handle br"></span>' +
       '      <span class="figma-role-pill" data-edit="site.role">' + escapeHtml(s.role) + '</span>' +
       '      <h1 class="hero-title" data-edit="site.brand">' + escapeHtml(s.brand) + '</h1>' +
@@ -1401,7 +1611,74 @@
       contactCtaHtml(data, false);
 
     attachDragHandlers(root.querySelector('.hero-canvas'));
+    bindHeroCenterDrag();
+    bindCustomBlockDrags(root);
     bindInteractiveControls(root);
+  }
+
+  function bindHeroCenterDrag() {
+    var handle = document.getElementById('hero-move-handle');
+    var box = document.getElementById('hero-center-box');
+    if (!handle || !box) return;
+    var dragging = false, startX = 0, startY = 0, baseX = 0, baseY = 0;
+    handle.addEventListener('pointerdown', function (e) {
+      e.preventDefault(); e.stopPropagation();
+      var data = loadData(), off = data.site.heroOffset || { x: 0, y: 0 };
+      dragging = true; startX = e.clientX; startY = e.clientY;
+      baseX = Number(off.x) || 0; baseY = Number(off.y) || 0;
+      handle.setPointerCapture(e.pointerId);
+    });
+    handle.addEventListener('pointermove', function (e) {
+      if (!dragging) return;
+      var nx = Math.round(baseX + (e.clientX - startX));
+      var ny = Math.round(baseY + (e.clientY - startY));
+      box.style.transform = 'translate(' + nx + 'px,' + ny + 'px)';
+    });
+    handle.addEventListener('pointerup', function (e) {
+      if (!dragging) return;
+      dragging = false; handle.releasePointerCapture(e.pointerId);
+      var nx = Math.round(baseX + (e.clientX - startX));
+      var ny = Math.round(baseY + (e.clientY - startY));
+      var data = loadData();
+      data.site.heroOffset = { x: nx, y: ny };
+      saveData(data, true);
+      showToast('title box moved ✓');
+    });
+  }
+
+  function bindCustomBlockDrags(scope) {
+    scope.querySelectorAll('[data-block-drag]').forEach(function (handle) {
+      var idx = Number(handle.getAttribute('data-block-drag'));
+      var block = handle.closest('.custom-block');
+      if (!block) return;
+      var dragging = false, startX = 0, startY = 0, baseX = 0, baseY = 0;
+      handle.addEventListener('pointerdown', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        var data = loadData(), b = data.customBlocks[idx] || {};
+        dragging = true; startX = e.clientX; startY = e.clientY;
+        baseX = Number(b.offsetX) || 0; baseY = Number(b.offsetY) || 0;
+        block.classList.add('is-dragging');
+        handle.setPointerCapture(e.pointerId);
+      });
+      handle.addEventListener('pointermove', function (e) {
+        if (!dragging) return;
+        var nx = Math.round(baseX + (e.clientX - startX));
+        var ny = Math.round(baseY + (e.clientY - startY));
+        block.style.transform = 'translate(' + nx + 'px,' + ny + 'px)';
+      });
+      handle.addEventListener('pointerup', function (e) {
+        if (!dragging) return;
+        dragging = false; block.classList.remove('is-dragging');
+        handle.releasePointerCapture(e.pointerId);
+        var data = loadData();
+        if (data.customBlocks[idx]) {
+          data.customBlocks[idx].offsetX = Math.round(baseX + (e.clientX - startX));
+          data.customBlocks[idx].offsetY = Math.round(baseY + (e.clientY - startY));
+          saveData(data, true);
+          showToast('text box moved ✓');
+        }
+      });
+    });
   }
 
   function renderAbout(data) {
@@ -1506,6 +1783,20 @@
     applyTheme(data);
     renderChrome();
     var page = currentPage();
+    var brand = (data.site && data.site.brand) ? data.site.brand : 'portfolio';
+    var pageTitles = {
+      home: brand + ' — portfolio',
+      about: 'about — ' + brand,
+      contents: 'contents — ' + brand,
+      work: 'works — ' + brand,
+      contact: 'contact — ' + brand
+    };
+    if (pageTitles[page]) document.title = pageTitles[page];
+    if (data.site && data.site.logoUrl) {
+      var fav = document.getElementById('ds-favicon');
+      if (!fav) { fav = document.createElement('link'); fav.id = 'ds-favicon'; fav.rel = 'icon'; document.head.appendChild(fav); }
+      fav.href = data.site.logoUrl;
+    }
     if (page === 'home') renderHome(data);
     else if (page === 'about') renderAbout(data);
     else if (page === 'contents') renderContents(data);

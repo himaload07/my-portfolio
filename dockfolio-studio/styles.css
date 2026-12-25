@@ -2325,3 +2325,151 @@ body.anim-snappy { --anim-dur: 0.38s; }
   background: rgba(214, 231, 255, 0.42);
   color: var(--blue);
 }
+
+/* ============================================================================
+   v4 Polish — Home Link, Draggable Text Boxes & One-Click Color Swatches
+   ========================================================================== */
+
+/* Clear Drag Handle for Moving Text Boxes / Hero Box */
+.drag-move-handle {
+  display: none;
+  align-items: center;
+  gap: 4px;
+  background: var(--blue);
+  color: #fff;
+  border: 0;
+  border-radius: 999px;
+  padding: 4px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+  white-space: nowrap;
+}
+
+.drag-move-handle:active {
+  cursor: grabbing;
+}
+
+body.edit-mode .hero-center > .hero-move-handle {
+  display: inline-flex;
+  position: absolute;
+  top: -16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 60;
+}
+
+body.edit-mode .custom-block > .edit-chip-bar .drag-move-chip {
+  display: inline-flex;
+  cursor: grab;
+  background: var(--blue);
+  color: #fff;
+  padding: 0 8px;
+  width: auto;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+body.edit-mode .custom-block > .edit-chip-bar .drag-move-chip:active {
+  cursor: grabbing;
+}
+
+body.edit-mode .hero-center {
+  outline: 1.5px dashed rgba(43, 123, 244, 0.35);
+  outline-offset: 8px;
+  border-radius: 16px;
+}
+
+.custom-block.is-dragging {
+  z-index: 70;
+  opacity: 0.92;
+  filter: drop-shadow(0 16px 28px rgba(0, 0, 0, 0.18));
+}
+
+/* One-Click Quick Color Swatch Circles */
+.quick-swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.quick-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  border: 2px solid rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.14s ease, border-color 0.14s ease;
+}
+
+.quick-swatch:hover {
+  transform: scale(1.14);
+  border-color: var(--ink);
+}
+
+.quick-swatch.active {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--blue);
+}
+
+/* Inline Color Swatch Pill inside Block Edit Bar */
+.chip-color-input {
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 999px;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Hex Code Text Input beside Color Picker */
+.color-chip-hex {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 11px;
+  background: var(--surface-soft);
+}
+
+.color-chip-hex-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.color-chip-hex input[type="color"] {
+  width: 24px;
+  height: 24px;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.color-hex-input {
+  width: 100%;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 3px 6px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.color-hex-input:focus {
+  outline: none;
+  border-color: var(--blue);
+}
