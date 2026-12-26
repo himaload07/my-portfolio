@@ -3,9 +3,9 @@
 A pure, fully editable multi-page portfolio website with a macOS desktop aesthetic and built-in **GitHub Pages publishing & direct browser editing**.
 
 ## Portfolio Flow
-1. **Cover / Home** (`index.html`) — Interactive desktop cover with draggable windows, folders, and quick chapter jump
+1. **Cover / Home** (`index.html`) — Interactive desktop cover with draggable windows, folders, and quick navigation
 2. **About Me** (`about.html`) — Portrait, bio, skills, and timeline
-3. **Table of Contents** (`contents.html`) — Numbered Finder-style chapter & project index (with one-click **auto-fill from works**)
+3. **Table of Contents** (`contents.html`) — Numbered Finder-style work index (with one-click **auto-fill from works**)
 4. **Works** (`work.html` & `project.html?slug=...`) — Category-filtered showcase and full case studies
 5. **CTA & Contact** (`contact.html`) — Closing CTA, email, socials, and local message inbox
 6. **Master Studio** (`admin.html`) — Single master login to edit every section, upload photos, and publish to GitHub
