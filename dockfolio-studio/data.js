@@ -443,5 +443,5 @@ window.DEFAULT_PORTFOLIO_DATA = {
   },
   "messages": [],
   "updatedAt": "2026-12-28T14:43:23.043Z",
-  "publishedAt": "2026-12-28T14:44:33.048Z"
+  "publishedAt": "2026-12-28T14:46:03.405Z"
 };
