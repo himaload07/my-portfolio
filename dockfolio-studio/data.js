@@ -1,7 +1,7 @@
 /* dockfolio studio — exported portfolio data */
 window.DEFAULT_PORTFOLIO_DATA = {
   "schemaVersion": 2,
-  "publishedAt": "2026-12-29T08:12:09.417Z",
+  "publishedAt": "2026-12-29T08:15:09.884Z",
   "auth": {
     "salt": "dockfolio-studio-v1",
     "hash": "",
@@ -460,5 +460,5 @@ window.DEFAULT_PORTFOLIO_DATA = {
       }
     }
   ],
-  "updatedAt": "2026-12-29T08:12:09.417Z"
+  "updatedAt": "2026-12-29T08:15:09.884Z"
 };
