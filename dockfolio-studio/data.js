@@ -1,7 +1,7 @@
 /* dockfolio studio — exported portfolio data */
 window.DEFAULT_PORTFOLIO_DATA = {
   "schemaVersion": 2,
-  "publishedAt": "2026-12-29T08:15:09.884Z",
+  "publishedAt": "2026-12-29T08:26:41.180Z",
   "auth": {
     "salt": "dockfolio-studio-v1",
     "hash": "",
@@ -236,6 +236,32 @@ window.DEFAULT_PORTFOLIO_DATA = {
   },
   "projects": [
     {
+      "id": "proj-1798532753269",
+      "slug": "video-work-5",
+      "name": "video showreel",
+      "filename": "showreel-5.mp4",
+      "tagline": "click here to type your video title",
+      "summary": "paste a youtube, vimeo, or direct .mp4 link using the ✎ button.",
+      "tags": [
+        "video",
+        "motion",
+        "2026"
+      ],
+      "year": "2026",
+      "client": "personal reel",
+      "role": "motion & editing",
+      "cover": "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20900%20600%22%20width%3D%22900%22%20height%3D%22600%22%3E%3Cdefs%3E%3ClinearGradient%20id%3D%22g%22%20x1%3D%220%22%20y1%3D%220%22%20x2%3D%221%22%20y2%3D%221%22%3E%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23e8f0ff%22%2F%3E%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23dce8fb%22%2F%3E%3C%2FlinearGradient%3E%3C%2Fdefs%3E%3Crect%20width%3D%22900%22%20height%3D%22600%22%20fill%3D%22url(%23g)%22%2F%3E%3Ccircle%20cx%3D%22450%22%20cy%3D%22260%22%20r%3D%2295%22%20fill%3D%22%232b7bf4%22%20opacity%3D%220.18%22%2F%3E%3Ctext%20x%3D%22450%22%20y%3D%22395%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csans-serif%22%20font-size%3D%2238%22%20font-weight%3D%22700%22%20fill%3D%22%23111%22%20opacity%3D%220.72%22%3Evideo%20work%205%3C%2Ftext%3E%3Ctext%20x%3D%22450%22%20y%3D%22440%22%20text-anchor%3D%22middle%22%20font-family%3D%22Inter%2Csans-serif%22%20font-size%3D%2222%22%20fill%3D%22%23111%22%20opacity%3D%220.45%22%3Eclick%20image%20to%20upload%20photo%3C%2Ftext%3E%3C%2Fsvg%3E",
+      "videoUrl": "",
+      "gallery": [],
+      "story": {
+        "brief": "describe the video concept.",
+        "made": "list motion/editing/AI tools used.",
+        "outcome": "share duration, reach or feedback."
+      },
+      "behanceUrl": "https://www.behance.net/gallery/212486415/Himal-Oad-Portfolio-2025?tracking_source=search_projects|himal&l=0",
+      "align": "right"
+    },
+    {
       "id": "proj-kuro",
       "slug": "kuro-tea",
       "name": "kuro tea",
@@ -460,5 +486,5 @@ window.DEFAULT_PORTFOLIO_DATA = {
       }
     }
   ],
-  "updatedAt": "2026-12-29T08:15:09.884Z"
+  "updatedAt": "2026-12-29T08:26:41.180Z"
 };
