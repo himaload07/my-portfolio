@@ -851,14 +851,18 @@
   }
 
   function extractAssignedJson(text, marker) {
-    var idx = text.indexOf(marker);
-    if (idx === -1) return null;
-    var eqIdx = text.indexOf('=', idx);
-    if (eqIdx === -1) return null;
-    var startBrace = text.indexOf('{', eqIdx);
-    var endBrace = text.lastIndexOf('}');
-    if (startBrace === -1 || endBrace <= startBrace) return null;
-    return JSON.parse(text.slice(startBrace, endBrace + 1));
+    try {
+      var idx = String(text || '').indexOf(marker);
+      if (idx === -1) return null;
+      var eqIdx = text.indexOf('=', idx);
+      if (eqIdx === -1) return null;
+      var startBrace = text.indexOf('{', eqIdx);
+      var endBrace = text.lastIndexOf('}');
+      if (startBrace === -1 || endBrace <= startBrace) return null;
+      return JSON.parse(text.slice(startBrace, endBrace + 1));
+    } catch (e) {
+      return null;
+    }
   }
 
   /* ---------- Live Data + Vault Freshness Sync (Defeats GitHub Pages 10-min CDN cache!) ---------- */
@@ -867,10 +871,16 @@
     if (!force && isUnlocked() && isLiveEditOn()) return false;
     try {
       var tsNow = Date.now();
-      var baseRes = await fetch('data.js?t=' + tsNow, { cache: 'no-store' });
-      var remoteData = baseRes.ok ? extractAssignedJson(await baseRes.text(), 'window.DEFAULT_PORTFOLIO_DATA') : null;
-      var vaultRes = await fetch('portfolio-content/projects.js?t=' + tsNow, { cache: 'no-store' }).catch(function () { return null; });
-      var remoteVault = (vaultRes && vaultRes.ok) ? extractAssignedJson(await vaultRes.text(), 'window.USER_PORTFOLIO_CONTENT') : null;
+      var remoteData = null;
+      var remoteVault = null;
+      try {
+        var baseRes = await fetch('data.js?t=' + tsNow, { cache: 'no-store' });
+        if (baseRes.ok) remoteData = extractAssignedJson(await baseRes.text(), 'window.DEFAULT_PORTFOLIO_DATA');
+      } catch (e1) {}
+      try {
+        var vaultRes = await fetch('portfolio-content/projects.js?t=' + tsNow, { cache: 'no-store' });
+        if (vaultRes.ok) remoteVault = extractAssignedJson(await vaultRes.text(), 'window.USER_PORTFOLIO_CONTENT');
+      } catch (e2) {}
       if (!remoteData && !remoteVault) return false;
       var remoteTs = Math.max(
         Date.parse((remoteData && remoteData.publishedAt) || '') || 0,
