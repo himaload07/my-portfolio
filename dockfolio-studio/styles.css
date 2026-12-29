@@ -820,6 +820,55 @@ button, input, textarea, select {
   color: #fff;
   border-color: var(--ink);
 }
+.filter-chip-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.filter-count {
+  display: inline-block;
+  margin-left: 4px;
+  font-size: 11px;
+  opacity: 0.72;
+  font-weight: 600;
+}
+.filter-del {
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  border: 0;
+  background: #fee2e2;
+  color: #b91c1c;
+  font-size: 12px;
+  line-height: 1;
+  cursor: pointer;
+  padding: 0;
+}
+.filter-add-btn {
+  border-style: dashed;
+  border-color: #f2ac28;
+  color: #0f2138;
+  font-weight: 700;
+}
+.gallery-video-card {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  background: #09111f;
+}
+.universal-video-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #09111f;
+}
+.universal-video-wrap video,
+.universal-video-wrap iframe {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border: 0;
+}
 
 /* ---------- Project Detail Page ---------- */
 .back-link {

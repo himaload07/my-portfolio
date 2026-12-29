@@ -439,26 +439,36 @@
   /* ---------- Tab 4: Works ---------- */
   function renderProjectsTab(body, data) {
     var list = data.projects || [];
+    var defaultCats = ['Video Editing', 'Graphic Design', 'Motion Graphics', 'AI Visuals', 'Brand Identity'];
+    var cats = Array.isArray((data.worksPage || {}).categories) && data.worksPage.categories.length ? data.worksPage.categories.slice() : defaultCats.slice();
     var cards = list
       .map(function (p, i) {
+        var catOpts = '<option value="">(auto from tags)</option>' + cats.map(function (c) {
+          return '<option value="' + esc(c) + '"' + (String(p.category || '').toLowerCase() === c.toLowerCase() ? ' selected' : '') + '>' + esc(c) + '</option>';
+        }).join('');
+        var isVidCov = DS.isVideoSource && DS.isVideoSource(p.cover);
+        var thumbHtml = isVidCov
+          ? '<div class="admin-thumb" style="display:flex;align-items:center;justify-content:center;background:#0f2138;color:#f2ac28;font-weight:800;font-size:11px;border-radius:8px;">VIDEO</div>'
+          : '<img class="admin-thumb" src="' + esc(p.cover) + '" alt="" />';
         return (
           '<div class="admin-card">' +
           '  <div class="admin-card-head">' +
           '    <div style="display:flex;align-items:center;gap:12px;">' +
-          '      <img class="admin-thumb" src="' + esc(p.cover) + '" alt="" />' +
-          '      <div><h3>' + esc(p.name) + '</h3><div style="font-size:12px;color:var(--muted);">project.html?slug=' + esc(p.slug) + '</div></div>' +
+          '      ' + thumbHtml +
+          '      <div><h3>' + esc(p.name) + '</h3><div style="font-size:12px;color:var(--muted);">project.html?slug=' + esc(p.slug) + (p.category ? ' · ' + esc(p.category) : '') + '</div></div>' +
           '    </div>' +
           '    <div style="display:flex;gap:6px;flex-wrap:wrap;">' +
           '      <button type="button" class="pill-btn secondary small" data-action="up" data-idx="' + i + '" ' + (i === 0 ? 'disabled' : '') + '>↑</button>' +
           '      <button type="button" class="pill-btn secondary small" data-action="down" data-idx="' + i + '" ' + (i === list.length - 1 ? 'disabled' : '') + '>↓</button>' +
           '      <button type="button" class="pill-btn secondary small" data-action="dup" data-idx="' + i + '" title="Duplicate work">⧉ duplicate</button>' +
-          '      <button type="button" class="pill-btn secondary small" data-action="cover" data-idx="' + i + '">upload cover</button>' +
+          '      <button type="button" class="pill-btn secondary small" data-action="cover" data-idx="' + i + '">upload cover (img/gif/vid)</button>' +
           '      <a class="pill-btn secondary small" href="project.html?slug=' + encodeURIComponent(p.slug) + '" target="_blank">view ↗</a>' +
           '      <button type="button" class="pill-btn danger small" data-action="del" data-idx="' + i + '">delete</button>' +
           '    </div>' +
           '  </div>' +
           '  <div class="admin-grid-2">' +
           '    <div class="field"><label>work badge name</label><input data-pf="name" data-idx="' + i + '" value="' + esc(p.name) + '" /></div>' +
+          '    <div class="field"><label>category tab</label><select data-pf="category" data-idx="' + i + '">' + catOpts + '</select></div>' +
           '    <div class="field"><label>url slug</label><input data-pf="slug" data-idx="' + i + '" value="' + esc(p.slug) + '" /></div>' +
           '    <div class="field"><label>window filename</label><input data-pf="filename" data-idx="' + i + '" value="' + esc(p.filename) + '" /></div>' +
           '    <div class="field"><label>tags (comma separated)</label><input data-pf="tags" data-idx="' + i + '" value="' + esc((p.tags || []).join(', ')) + '" /></div>' +
@@ -477,11 +487,11 @@
           '  <div class="field" style="margin-top:10px;"><label>how it landed (outcome)</label><textarea data-pf="story.outcome" data-idx="' + i + '" style="min-height:68px;">' + esc((p.story || {}).outcome) + '</textarea></div>' +
           '  <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
           '    <button type="button" class="pill-btn primary small" data-action="save" data-idx="' + i + '">save work</button>' +
-          '    <button type="button" class="pill-btn secondary small" data-action="add-gallery" data-idx="' + i + '">+ add gallery image</button>' +
+          '    <button type="button" class="pill-btn secondary small" data-action="add-gallery" data-idx="' + i + '">+ add media (img / gif / mp4 / mov)</button>' +
           '    <button type="button" class="pill-btn secondary small" data-action="gh-photo" data-idx="' + i + '" title="Upload photo directly to portfolio-content/photos/ on GitHub">↑ photo → photos/</button>' +
           '    <button type="button" class="pill-btn secondary small" data-action="gh-video" data-idx="' + i + '" title="Upload video directly to portfolio-content/videos/ on GitHub">↑ video → videos/</button>' +
           '    <button type="button" class="pill-btn secondary small" data-action="save-tpl" data-idx="' + i + '" title="Save as reusable template in portfolio-content/templates/">☆ save as template</button>' +
-          '    <span style="font-size:12px;color:var(--muted);">' + ((p.gallery || []).length) + ' gallery image(s)</span>' +
+          '    <span style="font-size:12px;color:var(--muted);">' + ((p.gallery || []).length) + ' media item(s)</span>' +
           '  </div>' +
           '</div>'
         );
@@ -508,11 +518,48 @@
         : '') +
       '  </div>' +
       '</div>' +
+      '<div class="admin-card" style="margin-bottom:14px;">' +
+      '  <div class="admin-card-head"><h3>work category tabs (' + cats.length + ')</h3></div>' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
+      cats.map(function (c, ci) {
+        return '<span class="tag-pill" style="display:inline-flex;align-items:center;gap:6px;padding:5px 10px;">' + esc(c) + '<button type="button" data-adm-del-cat="' + ci + '" style="border:0;background:transparent;color:#b91c1c;cursor:pointer;font-weight:700;">×</button></span>';
+      }).join('') +
+      '  </div>' +
+      '  <div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+      '    <input id="adm-new-cat-name" type="text" placeholder="e.g. Reels, Commercials, Thumbnails" style="flex:1;min-width:180px;" />' +
+      '    <button type="button" class="pill-btn secondary small" id="adm-add-cat-btn">+ add category tab</button>' +
+      '  </div>' +
+      '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">' +
-      '  <div style="font-size:14px;color:var(--muted);">add, reorder, edit case studies, or upload photos/videos directly to <code>portfolio-content/</code>.</div>' +
+      '  <div style="font-size:14px;color:var(--muted);">add, reorder, edit case studies, or upload images/GIFs/videos directly from your device.</div>' +
       '  <button type="button" class="pill-btn primary small" id="add-proj-btn">+ new work</button>' +
       '</div>' +
       (cards || '<p style="color:var(--muted);">no works yet.</p>');
+
+    var admAddCat = document.getElementById('adm-add-cat-btn');
+    if (admAddCat) {
+      admAddCat.onclick = function () {
+        var inp = document.getElementById('adm-new-cat-name');
+        var val = (inp && inp.value || '').trim();
+        if (!val) return;
+        var latest = DS.loadData();
+        latest.worksPage = latest.worksPage || {};
+        latest.worksPage.categories = Array.isArray(latest.worksPage.categories) && latest.worksPage.categories.length ? latest.worksPage.categories.slice() : defaultCats.slice();
+        if (latest.worksPage.categories.indexOf(val) === -1) latest.worksPage.categories.push(val);
+        DS.saveData(latest); DS.showToast('added category "' + val + '" ✓'); renderAdmin();
+      };
+    }
+    body.querySelectorAll('[data-adm-del-cat]').forEach(function (b) {
+      b.onclick = function () {
+        var ci = Number(b.getAttribute('data-adm-del-cat'));
+        var latest = DS.loadData();
+        latest.worksPage = latest.worksPage || {};
+        var arr = Array.isArray(latest.worksPage.categories) && latest.worksPage.categories.length ? latest.worksPage.categories.slice() : defaultCats.slice();
+        arr.splice(ci, 1);
+        latest.worksPage.categories = arr;
+        DS.saveData(latest); renderAdmin();
+      };
+    });
 
     var vsBtn = document.getElementById('vault-save-js');
     if (vsBtn) vsBtn.onclick = function () { DS.downloadProjectsVaultJs(DS.loadData()); };
@@ -623,16 +670,18 @@
           var t2 = latest.projects[idx + 1]; latest.projects[idx + 1] = latest.projects[idx]; latest.projects[idx] = t2;
           DS.saveData(latest); renderAdmin();
         } else if (action === 'cover') {
-          DS.pickAndCompressImage(function (dataUrl, filename) {
-            item.cover = dataUrl;
+          (DS.pickUniversalMedia || DS.pickAndCompressImage)(function (mediaSrc, filename) {
+            item.cover = mediaSrc;
             if (filename) item.filename = filename;
             DS.saveData(latest); renderAdmin();
           });
         } else if (action === 'add-gallery') {
-          DS.pickAndCompressImage(function (dataUrl) {
+          (DS.pickUniversalMedia || DS.pickAndCompressImage)(function (mediaSrc, filename, kind) {
             item.gallery = item.gallery || [];
-            item.gallery.push(dataUrl);
-            DS.saveData(latest); renderAdmin();
+            item.gallery.push(mediaSrc);
+            DS.saveData(latest);
+            DS.showToast((kind === 'video' ? 'video' : kind === 'gif' ? 'GIF' : 'image') + ' added ✓');
+            renderAdmin();
           });
         } else if (action === 'gh-photo' || action === 'gh-video') {
           var isVideo = action === 'gh-video';
@@ -828,10 +877,14 @@
     body.innerHTML =
       '<div class="admin-head"><div><h2>background music (a1 playlist)</h2><p style="margin:4px 0 0;color:var(--muted);font-size:13.5px;">upload songs locally (persists in your browser &amp; syncs with home!) or add hosted mp3 urls so every github pages visitor hears them.</p></div></div>' +
       '<div class="admin-card">' +
-      '  <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">' +
+      '  <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;margin-bottom:10px;">' +
       '    <input type="checkbox" id="mus-autoplay"' + (m.autoplay !== false ? ' checked' : '') + ' />' +
       '    <span>Autoplay music on landing page (starts immediately or on first tap if browser blocks)</span>' +
       '  </label>' +
+      '  <div class="mus-row" style="margin-top:8px;border-top:1px solid var(--line);padding-top:10px;">' +
+      '    <div><strong>Built-in Default Ambient Beat</strong><br/><small style="color:var(--muted);">' + (m.defaultSynthEnabled !== false ? 'ON — plays when no custom song is added' : 'OFF (removed) — only your own songs will play') + '</small></div>' +
+      '    <button type="button" class="pill-btn secondary small" id="mus-default-toggle" style="' + (m.defaultSynthEnabled !== false ? 'color:#b91c1c;' : 'color:#166534;') + '">' + (m.defaultSynthEnabled !== false ? 'remove default music' : 'turn default back on') + '</button>' +
+      '  </div>' +
       '</div>' +
       '<div class="admin-card">' +
       '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
@@ -842,7 +895,12 @@
       '  <div id="mus-local-list" style="display:flex;flex-direction:column;gap:8px;"><em style="color:var(--muted);font-size:13px;">loading…</em></div>' +
       '</div>' +
       '<div class="admin-card">' +
-      '  <strong style="display:block;margin-bottom:10px;">Public Song URLs (Saved in data.js for ALL visitors)</strong>' +
+      '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px;">' +
+      '    <strong>Public Song URLs (Saved in data.js for ALL visitors)</strong>' +
+      '    <button type="button" class="pill-btn primary small" id="mus-gh-upload-btn">↑ upload song to github (all visitors)</button>' +
+      '    <input type="file" id="mus-gh-file-input" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden />' +
+      '  </div>' +
+      '  <small id="mus-gh-status" style="display:none;color:var(--muted);margin-bottom:8px;"></small>' +
       '  <div id="mus-url-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>' +
       '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
       '    <input id="mus-url-name" type="text" placeholder="Song title (e.g. Intro Beat)" style="flex:1;min-width:140px;" />' +
@@ -854,11 +912,24 @@
 
     document.getElementById('mus-autoplay').addEventListener('change', function (e) {
       var d = DS.loadData();
-      if (!d.site.music) d.site.music = { autoplay: true, urls: [] };
+      if (!d.site.music) d.site.music = { autoplay: true, defaultSynthEnabled: true, urls: [] };
       d.site.music.autoplay = !!e.target.checked;
       DS.saveData(d);
       DS.showToast('Autoplay ' + (e.target.checked ? 'enabled' : 'disabled') + ' ✓');
     });
+
+    var defBtn = document.getElementById('mus-default-toggle');
+    if (defBtn) {
+      defBtn.onclick = function () {
+        var d = DS.loadData();
+        if (!d.site.music) d.site.music = { autoplay: true, defaultSynthEnabled: true, urls: [] };
+        var currentlyOn = d.site.music.defaultSynthEnabled !== false;
+        d.site.music.defaultSynthEnabled = !currentlyOn;
+        DS.saveData(d);
+        DS.showToast(currentlyOn ? 'Default music removed! Rewrite data.js to update live ✓' : 'Default ambient music turned ON ✓');
+        renderAdmin();
+      };
+    }
 
     function drawUrls() {
       var d = DS.loadData();
@@ -934,6 +1005,49 @@
         drawLocal();
       });
     });
+    var ghMusBtn = document.getElementById('mus-gh-upload-btn');
+    var ghMusIn = document.getElementById('mus-gh-file-input');
+    var ghMusStat = document.getElementById('mus-gh-status');
+    if (ghMusBtn && ghMusIn) {
+      ghMusBtn.onclick = function () { ghMusIn.value = ''; ghMusIn.click(); };
+      ghMusIn.addEventListener('change', async function (e) {
+        var file = e.target.files && e.target.files[0];
+        if (!file) return;
+        var cfg = DS.loadGitHubConfig();
+        if (!cfg.owner || !cfg.repo || !cfg.token) {
+          DS.showToast('Connect GitHub first in ⇄ security & github tab');
+          return;
+        }
+        var safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, '-');
+        var baseDir = DS.getRepoBaseDir(cfg);
+        var relRef = 'portfolio-content/' + safeName;
+        var repoTarget = (baseDir ? baseDir + '/' : '') + relRef;
+        ghMusBtn.disabled = true;
+        ghMusBtn.textContent = 'uploading...';
+        if (ghMusStat) { ghMusStat.style.display = 'block'; ghMusStat.textContent = 'uploading ' + safeName + ' to GitHub...'; }
+        try {
+          var buf = await file.arrayBuffer();
+          var b64 = DS.arrayBufferToBase64(buf);
+          await DS.uploadFileToGitHub(cfg, repoTarget, b64, 'Upload background song ' + safeName);
+          var d = DS.loadData();
+          if (!d.site.music) d.site.music = { autoplay: true, defaultSynthEnabled: false, urls: [] };
+          if (!Array.isArray(d.site.music.urls)) d.site.music.urls = [];
+          d.site.music.urls.push({ name: file.name.replace(/\.[^.]+$/, ''), url: relRef });
+          d.site.music.defaultSynthEnabled = false;
+          DS.saveData(d);
+          await DS.publishToGitHub(d, 'Add public song ' + safeName + ' & disable default synth');
+          if (ghMusStat) ghMusStat.textContent = '✓ uploaded ' + relRef + ' & updated data.js — live in ~30s!';
+          DS.showToast('Song uploaded & live on GitHub ✓');
+          drawUrls();
+        } catch (err) {
+          if (ghMusStat) ghMusStat.textContent = '✗ ' + err.message;
+          DS.showToast(err.message);
+        } finally {
+          ghMusBtn.disabled = false;
+          ghMusBtn.textContent = '↑ upload song to github (all visitors)';
+        }
+      });
+    }
     document.getElementById('mus-url-add').onclick = function () {
       var nm = document.getElementById('mus-url-name').value.trim();
       var ur = document.getElementById('mus-url-val').value.trim();

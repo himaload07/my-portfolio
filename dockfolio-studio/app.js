@@ -2426,10 +2426,134 @@
       '</div>';
   }
 
+  function isVideoSource(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (!s) return false;
+    if (s.indexOf('local-vid://') === 0 || s.indexOf('data:video/') === 0) return true;
+    if (/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/|vimeo\.com\/)/.test(s)) return true;
+    return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/.test(s);
+  }
+
+  function renderUniversalMediaHtml(src, alt, editAttr) {
+    var s = String(src || '').trim();
+    if (isVideoSource(s)) {
+      if (s.indexOf('local-vid://') === 0) {
+        var vidId = s.slice('local-vid://'.length);
+        return '<div class="video-frame-wrap universal-video-wrap"><video data-local-vid="' + escapeHtml(vidId) + '" controls playsinline muted loop preload="metadata" style="width:100%;height:100%;object-fit:contain;background:#09111f;"></video></div>';
+      }
+      return '<div class="video-frame-wrap universal-video-wrap">' + toVideoEmbedHtml(s) + '</div>';
+    }
+    return '<img src="' + escapeHtml(s) + '" alt="' + escapeHtml(alt || '') + '"' + (editAttr ? ' data-edit-img="' + escapeHtml(editAttr) + '"' : '') + ' />';
+  }
+
+  /* Persistent IndexedDB Video Store (instant direct-from-device playback offline & online!) */
+  var VID_DB = 'dockfolio_videos_v1', VID_STORE = 'videos';
+  var localVidUrls = {};
+  function openVideoDb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+      var req = indexedDB.open(VID_DB, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(VID_STORE)) db.createObjectStore(VID_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function saveLocalVideo(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var ext = String(file.name || '').toLowerCase().split('.').pop();
+      var mime = file.type || (ext === 'mov' ? 'video/quicktime' : ext === 'webm' ? 'video/webm' : 'video/mp4');
+      var rec = { id: 'vid_' + Date.now() + '_' + Math.floor(Math.random() * 9999), name: file.name, type: mime, size: file.size || buf.byteLength, data: buf };
+      return openVideoDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(VID_STORE, 'readwrite');
+          tx.objectStore(VID_STORE).put(rec);
+          tx.oncomplete = function () { resolve(rec); };
+          tx.onerror = function () { reject(tx.error); };
+        });
+      });
+    });
+  }
+  function hydrateLocalMedia(scope) {
+    var root = scope || document;
+    var nodes = root.querySelectorAll('video[data-local-vid]');
+    if (!nodes.length) return;
+    openVideoDb().then(function (db) {
+      nodes.forEach(function (el) {
+        var id = el.getAttribute('data-local-vid');
+        if (!id || el.getAttribute('data-vid-hydrated') === '1') return;
+        if (localVidUrls[id]) {
+          el.src = localVidUrls[id];
+          el.setAttribute('data-vid-hydrated', '1');
+          return;
+        }
+        var tx = db.transaction(VID_STORE, 'readonly');
+        var req = tx.objectStore(VID_STORE).get(id);
+        req.onsuccess = function () {
+          var rec = req.result;
+          if (!rec) return;
+          var blob = rec.data instanceof ArrayBuffer ? new Blob([rec.data], { type: rec.type || 'video/mp4' }) : rec.blob;
+          if (!blob) return;
+          var u = URL.createObjectURL(blob);
+          localVidUrls[id] = u;
+          el.src = u;
+          el.setAttribute('data-vid-hydrated', '1');
+        };
+      });
+    }).catch(function () {});
+  }
+
+  function pickUniversalMedia(callback) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*,.gif,video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+    input.onchange = function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      var lname = String(file.name || '').toLowerCase();
+      var isVid = (file.type && file.type.indexOf('video/') === 0) || /\.(mp4|webm|mov|m4v|ogv)$/.test(lname);
+      var isGif = file.type === 'image/gif' || /\.gif$/.test(lname);
+      if (isVid) {
+        saveLocalVideo(file).then(function (rec) {
+          callback('local-vid://' + rec.id, file.name, 'video', file);
+        }).catch(function (err) {
+          showToast('Could not load video: ' + (err && err.message ? err.message : 'unsupported file'));
+        });
+        return;
+      }
+      if (isGif) {
+        var gr = new FileReader();
+        gr.onload = function (ev) { callback(ev.target.result, file.name, 'gif', file); };
+        gr.readAsDataURL(file);
+        return;
+      }
+      var reader = new FileReader();
+      reader.onload = function (ev) {
+        var img = new Image();
+        img.onload = function () {
+          var maxW = 1280;
+          var scale = Math.min(1, maxW / img.width);
+          var w = Math.round(img.width * scale), h = Math.round(img.height * scale);
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          callback(c.toDataURL('image/jpeg', 0.85), file.name, 'image', file);
+        };
+        img.onerror = function () { callback(ev.target.result, file.name, 'image', file); };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    };
+    input.click();
+  }
+
   function projectEntryHtml(project, idx) {
     var tags = (project.tags || []).map(function (t) { return '<span class="tag-pill">' + escapeHtml(t) + '</span>'; }).join('');
-    var mediaBody = project.videoUrl
-      ? '<div class="mac-window">' + windowBar(project.filename || project.slug + '.mp4') + '<div class="video-frame-wrap">' + toVideoEmbedHtml(project.videoUrl) + '</div></div>'
+    var hasHeroVid = Boolean(project.videoUrl) || isVideoSource(project.cover);
+    var heroSrc = project.videoUrl || project.cover;
+    var mediaBody = hasHeroVid
+      ? '<div class="mac-window">' + windowBar(project.filename || project.slug + '.mp4') + renderUniversalMediaHtml(heroSrc, project.name, '') + '</div>'
       : '<a class="mac-window project-preview-window" href="project.html?slug=' + encodeURIComponent(project.slug) + '">' + windowBar(project.filename || project.slug + '.png') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div><span class="work-hover-pill">view case study ↗</span></a>';
     var behanceBtn = project.behanceUrl
       ? '<a class="behance-pill-link" href="' + escapeHtml(project.behanceUrl) + '" target="_blank" rel="noopener"><span class="be-mark">Bē</span>show in Behance ↗</a>'
@@ -3071,6 +3195,7 @@
     var nextSongBtn = scope.querySelector('#nle-next-song');
     var songFileIn = scope.querySelector('#nle-song-file');
     var musicCfg = (loadData().site && loadData().site.music) || {};
+    var defaultSynthEnabled = musicCfg.defaultSynthEnabled !== false;
     var audioWanted = musicCfg.autoplay !== false, userPaused = !audioWanted, fadeTimer = null, synthCtx = null, synthGain = null, synthLoop = null;
     var hasCustomTrack = false;
     var playlist = [], trackIdx = 0;
@@ -3187,6 +3312,7 @@
     }
 
     function startSynthAmbient() {
+      if (!defaultSynthEnabled) return false;
       try {
         var AC = window.AudioContext || window.webkitAudioContext;
         if (!AC) return false;
@@ -3414,8 +3540,11 @@
       if (userPaused || !audioWanted || !playing || heroOut) return;
       if (hasCustomTrack) {
         syncAudioPlayback(true);
-      } else if (startSynthAmbient() && synthCtx) {
+      } else if (defaultSynthEnabled && startSynthAmbient() && synthCtx) {
         updateAudioUi(synthCtx.state === 'running');
+      } else if (!defaultSynthEnabled) {
+        audioWanted = false;
+        updateAudioUi(false);
       }
     }
     function unlockOnFirstGesture(e) {
@@ -3425,6 +3554,7 @@
         if (audioEl.paused) syncAudioPlayback(true);
         else cleanupUnlock();
       } else {
+        if (!defaultSynthEnabled) { cleanupUnlock(); return; }
         if (synthCtx && synthCtx.state === 'running' && synthLoop) { cleanupUnlock(); return; }
         startSynthAmbient();
       }
@@ -4243,25 +4373,80 @@
     bindInteractiveControls(root);
   }
 
+  function projectMatchesCategory(p, cat) {
+    if (!cat || cat === 'all') return true;
+    var cl = String(cat).toLowerCase().trim();
+    if (String(p.category || '').toLowerCase().trim() === cl) return true;
+    return (p.tags || []).some(function (t) { return String(t || '').toLowerCase().trim() === cl; });
+  }
+
   function renderWork(data) {
-    var root = document.getElementById('page-root'), allTags = [];
-    (data.projects || []).forEach(function (p) { (p.tags || []).forEach(function (t) { if (!/^\d{4}$/.test(t) && allTags.indexOf(t) === -1) allTags.push(t); }); });
-    function drawList(activeTag) {
-      var filtered = (data.projects || []).filter(function (p) { return activeTag === 'all' || (p.tags || []).indexOf(activeTag) !== -1; });
-      var filterHtml = ['all'].concat(allTags).map(function (t) { return '<button type="button" class="filter-btn ' + (t === activeTag ? 'active' : '') + '" data-tag="' + escapeHtml(t) + '">' + escapeHtml(t) + '</button>'; }).join('');
-      var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
-      var listHtml = renderWorksCollectionHtml(filtered, data.projects || [], workLayout);
-      var wp = data.worksPage || {};
-      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="worksPage.pageBadge">' + escapeHtml(wp.pageBadge || ('archive · ' + (data.projects || []).length + ' works')) + '</span><h1 data-edit="worksPage.heading">' + escapeHtml(wp.heading || 'selected works') + '</h1><p data-edit="worksPage.pageSubtitle">' + escapeHtml(wp.pageSubtitle || 'browse case studies by category, or edit/duplicate right in place.') + '</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div>' + listHtml + '</div>' + contactCtaHtml(data, false);
-      root.querySelectorAll('.filter-btn').forEach(function (btn) { btn.addEventListener('click', function () { drawList(btn.getAttribute('data-tag')); }); });
+    var root = document.getElementById('page-root');
+    var defaultCats = ['Video Editing', 'Graphic Design', 'Motion Graphics', 'AI Visuals', 'Brand Identity'];
+    function getCategories(d) {
+      var wp = d.worksPage || {};
+      var cats = Array.isArray(wp.categories) && wp.categories.length ? wp.categories.slice() : defaultCats.slice();
+      (d.projects || []).forEach(function (p) {
+        if (p.category && cats.every(function (c) { return c.toLowerCase() !== String(p.category).toLowerCase(); })) cats.push(p.category);
+        (p.tags || []).forEach(function (t) {
+          if (!/^\d{4}$/.test(t) && cats.every(function (c) { return c.toLowerCase() !== String(t).toLowerCase(); })) cats.push(t);
+        });
+      });
+      return cats;
+    }
+    var allCats = getCategories(data);
+    function drawList(activeCat) {
+      var curData = loadData();
+      allCats = getCategories(curData);
+      var projects = curData.projects || [];
+      var filtered = projects.filter(function (p) { return projectMatchesCategory(p, activeCat); });
+      var filterHtml = ['all'].concat(allCats).map(function (t) {
+        var count = projects.filter(function (p) { return projectMatchesCategory(p, t); }).length;
+        var isDel = t !== 'all' && isLiveEditOn() && Array.isArray((curData.worksPage || {}).categories) && (curData.worksPage.categories || []).indexOf(t) !== -1;
+        return '<span class="filter-chip-wrap">' +
+          '<button type="button" class="filter-btn ' + (t.toLowerCase() === String(activeCat).toLowerCase() ? 'active' : '') + '" data-tag="' + escapeHtml(t) + '">' +
+          escapeHtml(t === 'all' ? 'All' : t) + ' <span class="filter-count">' + count + '</span></button>' +
+          (isDel ? '<button type="button" class="filter-del" data-del-cat="' + escapeHtml(t) + '" title="Remove tab">×</button>' : '') +
+          '</span>';
+      }).join('') + (isLiveEditOn() ? '<button type="button" class="filter-btn filter-add-btn" id="work-add-cat-btn">+ category tab</button>' : '');
+      var workLayout = (curData.site.theme && curData.site.theme.workLayout) || 'stack';
+      var listHtml = filtered.length
+        ? renderWorksCollectionHtml(filtered, projects, workLayout)
+        : '<div style="text-align:center;padding:56px 20px;border:1px dashed var(--line-strong);border-radius:16px;color:var(--muted);max-width:680px;margin:0 auto;">no projects in <strong>' + escapeHtml(activeCat) + '</strong> yet — add one in edit mode or inside <strong>admin.html → ▣ works</strong>.</div>';
+      var wp = curData.worksPage || {};
+      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="worksPage.pageBadge">' + escapeHtml(wp.pageBadge || ('archive · ' + projects.length + ' works')) + '</span><h1 data-edit="worksPage.heading">' + escapeHtml(wp.heading || 'selected works') + '</h1><p data-edit="worksPage.pageSubtitle">' + escapeHtml(wp.pageSubtitle || 'browse case studies by category, or edit/duplicate right in place.') + '</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div>' + listHtml + '</div>' + contactCtaHtml(curData, false);
+      root.querySelectorAll('.filter-btn[data-tag]').forEach(function (btn) { btn.addEventListener('click', function () { drawList(btn.getAttribute('data-tag')); }); });
+      root.querySelectorAll('[data-del-cat]').forEach(function (btn) {
+        btn.addEventListener('click', function (e) {
+          e.stopPropagation();
+          var target = btn.getAttribute('data-del-cat');
+          var latest = loadData();
+          latest.worksPage = latest.worksPage || {};
+          latest.worksPage.categories = (latest.worksPage.categories || defaultCats.slice()).filter(function (c) { return c !== target; });
+          saveData(latest); showToast('removed tab "' + target + '"'); drawList('all');
+        });
+      });
+      var addCatBtn = document.getElementById('work-add-cat-btn');
+      if (addCatBtn) {
+        addCatBtn.onclick = function () {
+          var name = prompt('New work category tab name (e.g. Reels, Commercials, Thumbnails, Posters):');
+          if (!name || !name.trim()) return;
+          var latest = loadData();
+          latest.worksPage = latest.worksPage || {};
+          latest.worksPage.categories = Array.isArray(latest.worksPage.categories) && latest.worksPage.categories.length ? latest.worksPage.categories.slice() : defaultCats.slice();
+          if (latest.worksPage.categories.indexOf(name.trim()) === -1) latest.worksPage.categories.push(name.trim());
+          saveData(latest); showToast('added tab "' + name.trim() + '" ✓'); drawList(name.trim());
+        };
+      }
       bindCarouselControls(root);
       bindInteractiveControls(root);
       applyInlineEditAttributes();
+      hydrateLocalMedia(root);
     }
     var urlTag = (new URLSearchParams(window.location.search).get('tag') || '').toLowerCase().trim();
     var initialTag = 'all';
     if (urlTag) {
-      var match = allTags.find(function (t) {
+      var match = allCats.find(function (t) {
         var tl = t.toLowerCase();
         return tl === urlTag || urlTag.indexOf(tl) !== -1 || tl.indexOf(urlTag) !== -1;
       });
@@ -4277,27 +4462,152 @@
     var project = list[idx];
     if (!project) { root.innerHTML = '<div class="container" style="padding:120px 24px;text-align:center;"><h1>no works yet</h1></div>'; return; }
     var next = list[(idx + 1) % list.length];
-    var galleryHtml = (project.gallery || []).map(function (img, gIdx) {
-      return '<div class="edit-host"><div class="edit-chip-bar"><button type="button" class="chip-btn" data-gact="dup" data-gidx="' + gIdx + '">⧉</button><button type="button" class="chip-btn del" data-gact="del" data-gidx="' + gIdx + '">×</button></div><div class="editable-img-wrap"><img src="' + escapeHtml(img) + '" alt="gallery ' + (gIdx + 1) + '" data-edit-img="projects.' + idx + '.gallery.' + gIdx + '" /></div></div>';
+    var galleryHtml = (project.gallery || []).map(function (mediaSrc, gIdx) {
+      var isVid = isVideoSource(mediaSrc);
+      var inner = isVid
+        ? renderUniversalMediaHtml(mediaSrc, 'media ' + (gIdx + 1), '')
+        : '<div class="editable-img-wrap">' + renderUniversalMediaHtml(mediaSrc, 'gallery ' + (gIdx + 1), 'projects.' + idx + '.gallery.' + gIdx) + '</div>';
+      return '<div class="edit-host' + (isVid ? ' gallery-video-card' : '') + '"><div class="edit-chip-bar"><button type="button" class="chip-btn" data-gact="dup" data-gidx="' + gIdx + '">⧉</button><button type="button" class="chip-btn del" data-gact="del" data-gidx="' + gIdx + '">×</button></div>' + inner + '</div>';
+    }).join('');
+    var videosList = Array.isArray(project.videos) ? project.videos : [];
+    var videosHtml = videosList.map(function (v, vIdx) {
+      var vUrl = typeof v === 'string' ? v : (v && v.url) || '';
+      var vTitle = typeof v === 'object' && v && v.title ? v.title : ('Video ' + (vIdx + 1));
+      return '<div class="edit-host" style="margin-top:20px;"><div class="edit-chip-bar"><button type="button" class="chip-btn" data-vact="edit" data-vidx="' + vIdx + '" title="Edit video URL">✎</button><button type="button" class="chip-btn del" data-vact="del" data-vidx="' + vIdx + '" title="Remove video">×</button></div><div class="mac-window">' + windowBar(vTitle) + '<div class="video-frame-wrap">' + toVideoEmbedHtml(vUrl) + '</div></div></div>';
+    }).join('');
+    var linksList = Array.isArray(project.links) ? project.links : [];
+    var linksHtml = linksList.map(function (lk, lIdx) {
+      return '<span class="edit-host" style="display:inline-flex;align-items:center;gap:4px;"><a class="behance-pill-link" href="' + escapeHtml(lk.url || '#') + '" target="_blank" rel="noopener">' + escapeHtml(lk.label || 'Open Link') + ' ↗</a><button type="button" class="chip-btn del" style="position:static;" data-lact="del" data-lidx="' + lIdx + '" title="Remove link">×</button></span>';
     }).join('');
     document.title = project.name + ' — ' + data.site.brand;
-    var caseBehance = project.behanceUrl
-      ? '<div style="margin-top:18px;"><a class="behance-pill-link" href="' + escapeHtml(project.behanceUrl) + '" target="_blank" rel="noopener"><span class="be-mark">Bē</span>show in Behance ↗</a></div>'
+    var caseBehance = (project.behanceUrl || linksHtml)
+      ? '<div style="margin-top:18px;display:flex;flex-wrap:wrap;gap:10px;justify-content:center;align-items:center;">' +
+        (project.behanceUrl ? '<a class="behance-pill-link" href="' + escapeHtml(project.behanceUrl) + '" target="_blank" rel="noopener"><span class="be-mark">Bē</span>show in Behance ↗</a>' : '') +
+        linksHtml +
+        '</div>'
       : '';
     root.innerHTML =
       '<div class="container"><div class="case-header"><a class="back-link" href="work.html">← all works</a><div class="project-badge-row"><span class="speech-pill" data-edit="projects.' + idx + '.name">' + escapeHtml(project.name) + '</span><span class="tag-pill" data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</span></div><h1 data-edit="projects.' + idx + '.tagline">' + escapeHtml(project.tagline) + '</h1><p class="case-lead" data-edit="projects.' + idx + '.summary">' + escapeHtml(project.summary) + '</p><div class="case-meta-strip"><div><small>context / client</small><strong data-edit="projects.' + idx + '.client">' + escapeHtml(project.client) + '</strong></div><div><small>role</small><strong data-edit="projects.' + idx + '.role">' + escapeHtml(project.role) + '</strong></div><div><small>year</small><strong data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</strong></div></div>' + caseBehance + '</div>' +
-      '<div style="max-width:920px;margin:0 auto;"><div class="mac-window">' + windowBar(project.filename || (project.videoUrl ? project.slug + '.mp4' : project.slug + '.jpg')) + (project.videoUrl ? '<div class="video-frame-wrap">' + toVideoEmbedHtml(project.videoUrl) + '</div>' : '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div>') + '</div></div>' +
+      '<div style="max-width:920px;margin:0 auto;"><div class="mac-window">' + windowBar(project.filename || (project.videoUrl || isVideoSource(project.cover) ? project.slug + '.mp4' : project.slug + '.jpg')) + ((project.videoUrl || isVideoSource(project.cover)) ? renderUniversalMediaHtml(project.videoUrl || project.cover, project.name, '') : '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div>') + '</div>' +
+      '<div class="edit-add-row" style="margin-top:10px;max-width:920px;"><button type="button" class="add-pill" id="proj-hero-vid-btn">✎ ' + (project.videoUrl ? 'change / remove hero video url' : 'set hero video url') + '</button></div></div>' +
       '<div class="case-story"><span class="story-eyebrow">the story</span><div class="story-block"><h2>the brief</h2><p data-edit="projects.' + idx + '.story.brief">' + escapeHtml((project.story || {}).brief) + '</p></div><div class="story-block"><h2>what i made</h2><p data-edit="projects.' + idx + '.story.made">' + escapeHtml((project.story || {}).made) + '</p></div><div class="story-block"><h2>how it landed</h2><p data-edit="projects.' + idx + '.story.outcome">' + escapeHtml((project.story || {}).outcome) + '</p></div></div>' +
+      (videosHtml ? '<div style="max-width:920px;margin:28px auto 0;">' + videosHtml + '</div>' : '') +
       '<div class="gallery-grid">' + galleryHtml + '</div>' +
-      '<div class="edit-add-row" style="max-width:920px;"><button type="button" class="add-pill" id="proj-add-img">+ add gallery image</button></div></div>' +
+      '<div class="edit-add-row" style="max-width:920px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">' +
+      '  <button type="button" class="add-pill" id="proj-add-img">+ add media (img / gif / mp4 / mov)</button>' +
+      '  <button type="button" class="add-pill" id="proj-add-vid-url">+ add video url</button>' +
+      '  <button type="button" class="add-pill" id="proj-upload-vid">↑ upload video from device</button>' +
+      '  <button type="button" class="add-pill" id="proj-add-link">+ add link / url</button>' +
+      '</div></div>' +
       (next && list.length > 1 ? '<div class="next-project-box"><small>next work</small><a href="project.html?slug=' + encodeURIComponent(next.slug) + '">' + escapeHtml(next.tagline) + ' →</a></div>' : '');
 
     document.getElementById('proj-add-img').onclick = function () {
-      pickAndCompressImage(function (dataUrl) {
+      pickUniversalMedia(function (mediaSrc, fname, kind) {
         var latest = loadData(); latest.projects[idx].gallery = latest.projects[idx].gallery || [];
-        latest.projects[idx].gallery.push(dataUrl); saveData(latest); rerenderCurrentPage(); showToast('gallery image added ✓');
+        latest.projects[idx].gallery.push(mediaSrc);
+        saveData(latest); rerenderCurrentPage();
+        showToast((kind === 'video' ? 'video' : kind === 'gif' ? 'GIF' : 'image') + ' added from device (' + (fname || 'media') + ') ✓');
       });
     };
+    document.getElementById('proj-hero-vid-btn').onclick = function () {
+      var latest = loadData();
+      var cur = latest.projects[idx].videoUrl || '';
+      var val = prompt('Paste YouTube, Vimeo, .mp4 URL, or portfolio-content/videos/file.mp4 (leave blank to show cover image):', cur);
+      if (val === null) return;
+      latest.projects[idx].videoUrl = val.trim();
+      saveData(latest); rerenderCurrentPage(); showToast(val.trim() ? 'hero video updated ✓' : 'reverted to cover image');
+    };
+    document.getElementById('proj-add-vid-url').onclick = function () {
+      var vUrl = prompt('Paste video URL (YouTube, Vimeo, .mp4, or portfolio-content/videos/reel.mp4):', '');
+      if (!vUrl || !vUrl.trim()) return;
+      var vTitle = prompt('Short video label (optional):', 'Project Video');
+      var latest = loadData();
+      latest.projects[idx].videos = Array.isArray(latest.projects[idx].videos) ? latest.projects[idx].videos : [];
+      latest.projects[idx].videos.push({ url: vUrl.trim(), title: (vTitle || 'Project Video').trim() });
+      saveData(latest); rerenderCurrentPage(); showToast('video url added ✓');
+    };
+    document.getElementById('proj-upload-vid').onclick = function () {
+      var inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+      inp.onchange = async function () {
+        var file = inp.files && inp.files[0];
+        if (!file) return;
+        var cfgV = loadGitHubConfig();
+        var ghReadyV = Boolean(cfgV.owner && cfgV.repo && cfgV.token);
+        var btnV = document.getElementById('proj-upload-vid');
+        if (btnV) { btnV.disabled = true; btnV.textContent = 'saving video...'; }
+        // If GitHub connected AND <= 25 MB, upload directly to portfolio-content/videos/ for ALL visitors!
+        if (ghReadyV && file.size <= 25 * 1024 * 1024) {
+          var safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, '-');
+          var baseDir = getRepoBaseDir(cfgV);
+          var relRef = 'portfolio-content/videos/' + safeName;
+          var repoTarget = (baseDir ? baseDir + '/' : '') + relRef;
+          try {
+            var buf = await file.arrayBuffer();
+            var b64 = arrayBufferToBase64(buf);
+            await uploadFileToGitHub(cfgV, repoTarget, b64, 'Upload project video ' + safeName);
+            var latestG = loadData();
+            latestG.projects[idx].videos = Array.isArray(latestG.projects[idx].videos) ? latestG.projects[idx].videos : [];
+            latestG.projects[idx].videos.push({ url: relRef, title: file.name.replace(/\.[^.]+$/, '') });
+            saveData(latestG);
+            await publishProjectsVaultToGitHub(latestG, 'Add video ' + relRef + ' to projects.js');
+            rerenderCurrentPage();
+            showToast('video uploaded to GitHub (' + relRef + ') ✓');
+            return;
+          } catch (err) {
+            showToast('GitHub upload failed, saving locally: ' + err.message);
+          }
+        }
+        // Offline / no GitHub / > 25 MB fallback: save directly in device IndexedDB so it plays immediately!
+        try {
+          var rec = await saveLocalVideo(file);
+          var latestL = loadData();
+          latestL.projects[idx].videos = Array.isArray(latestL.projects[idx].videos) ? latestL.projects[idx].videos : [];
+          latestL.projects[idx].videos.push({ url: 'local-vid://' + rec.id, title: file.name.replace(/\.[^.]+$/, '') });
+          saveData(latestL);
+          rerenderCurrentPage();
+          showToast(file.size > 25 * 1024 * 1024 ? 'saved locally (>25MB — link YouTube/Vimeo for web visitors)' : 'video added from device ✓ (connect GitHub to sync live)');
+        } catch (err2) {
+          showToast(err2.message || 'Could not save video from device');
+          if (btnV) { btnV.disabled = false; btnV.textContent = '↑ upload video from device'; }
+        }
+      };
+      inp.click();
+    };
+    document.getElementById('proj-add-link').onclick = function () {
+      var lUrl = prompt('Paste external link URL (Behance, Drive, Instagram Reel, YouTube, website):', 'https://');
+      if (!lUrl || !lUrl.trim() || lUrl.trim() === 'https://') return;
+      var lLabel = prompt('Button label (e.g. Watch Full Reel, Behance, Google Drive):', 'View Project');
+      var latest = loadData();
+      latest.projects[idx].links = Array.isArray(latest.projects[idx].links) ? latest.projects[idx].links : [];
+      latest.projects[idx].links.push({ label: (lLabel || 'Open Link').trim(), url: lUrl.trim() });
+      saveData(latest); rerenderCurrentPage(); showToast('link added ✓');
+    };
+    root.querySelectorAll('[data-vact]').forEach(function (b) {
+      b.onclick = function () {
+        var act = b.getAttribute('data-vact'), vi = Number(b.getAttribute('data-vidx')), latest = loadData();
+        var vs = Array.isArray(latest.projects[idx].videos) ? latest.projects[idx].videos : [];
+        if (act === 'del') { vs.splice(vi, 1); showToast('video removed'); }
+        else if (act === 'edit' && vs[vi]) {
+          var curObj = typeof vs[vi] === 'string' ? { url: vs[vi], title: 'Video ' + (vi + 1) } : vs[vi];
+          var nu = prompt('Update video URL:', curObj.url || '');
+          if (nu === null) return;
+          var nt = prompt('Update video label:', curObj.title || '');
+          vs[vi] = { url: nu.trim(), title: (nt || curObj.title || 'Project Video').trim() };
+          showToast('video updated ✓');
+        }
+        latest.projects[idx].videos = vs;
+        saveData(latest); rerenderCurrentPage();
+      };
+    });
+    root.querySelectorAll('[data-lact="del"]').forEach(function (b) {
+      b.onclick = function () {
+        var li = Number(b.getAttribute('data-lidx')), latest = loadData();
+        if (Array.isArray(latest.projects[idx].links)) latest.projects[idx].links.splice(li, 1);
+        saveData(latest); rerenderCurrentPage(); showToast('link removed');
+      };
+    });
     root.querySelectorAll('[data-gact]').forEach(function (b) {
       b.onclick = function () {
         var act = b.getAttribute('data-gact'), gi = Number(b.getAttribute('data-gidx')), latest = loadData();
@@ -4314,6 +4624,7 @@
         openLightbox(img.src, img.alt);
       });
     });
+    hydrateLocalMedia(root);
   }
 
   function openLightbox(src, alt) {
@@ -4683,7 +4994,9 @@
     downloadProjectsVaultJs: downloadProjectsVaultJs,
     publishProjectsVaultToGitHub: publishProjectsVaultToGitHub,
     triggerDownload: triggerDownload,
-    pickAndCompressImage: pickAndCompressImage, showToast: showToast,
+    pickAndCompressImage: pickAndCompressImage, pickUniversalMedia: pickUniversalMedia,
+    isVideoSource: isVideoSource, saveLocalVideo: saveLocalVideo, hydrateLocalMedia: hydrateLocalMedia,
+    showToast: showToast,
     renderChrome: renderChrome, escapeHtml: escapeHtml, slugify: slugify,
     duplicateInArray: duplicateInArray, moveInArray: moveInArray,
     openCustomizeDrawer: openCustomizeDrawer, THEME_PRESETS: THEME_PRESETS,
