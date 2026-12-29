@@ -870,6 +870,262 @@ button, input, textarea, select {
   border: 0;
 }
 
+/* ---------- v80 Switchable Showcase Templates (3D Fan, Dual Marquee, Jitter Grid, Masonry, Behance Review) ---------- */
+.template-switcher-bar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  margin: -24px auto 34px;
+  padding: 6px 10px;
+  max-width: max-content;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
+  border: 1px solid var(--line);
+}
+.template-switcher-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #64748b;
+  padding: 0 6px 0 8px;
+}
+.tpl-switch-btn {
+  padding: 6px 13px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #0f2138;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.tpl-switch-btn:hover { background: #f1f5f9; }
+.tpl-switch-btn.active {
+  background: #0f2138;
+  color: #f2ac28;
+  border-color: #0f2138;
+}
+
+/* 1. 3D Curved Card Fan Showcase (from #ch-01) */
+.fan-stage { margin: 8px auto 42px; max-width: 1060px; }
+.fan-viewport {
+  position: relative;
+  height: 360px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1200px;
+  overflow: hidden;
+}
+.fan-card {
+  position: absolute;
+  width: 248px;
+  height: 312px;
+  border-radius: 20px;
+  overflow: hidden;
+  background: #0f2138;
+  border: 2px solid rgba(15, 33, 56, 0.14);
+  box-shadow: 0 24px 48px -18px rgba(15, 33, 56, 0.36);
+  cursor: pointer;
+  transition: transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease, border-color 0.25s ease;
+}
+.fan-card.is-active { border-color: #f2ac28; }
+.fan-card img, .fan-card video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.fan-card::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(15,33,56,0) 45%, rgba(15,33,56,0.88) 100%);
+  pointer-events: none;
+}
+.fan-card__play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 50px;
+  height: 50px;
+  border-radius: 50%;
+  background: #f2ac28;
+  color: #0f2138;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  font-weight: 900;
+  transform: translate(-50%, -50%) scale(0.86);
+  opacity: 0;
+  z-index: 3;
+  transition: all 0.22s ease;
+}
+.fan-card.is-active .fan-card__play, .fan-card:hover .fan-card__play {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+.fan-card__label {
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  z-index: 3;
+  color: #fff;
+}
+.fan-card__label span {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #f2ac28;
+}
+.fan-card__label strong { font-size: 14px; font-weight: 800; }
+.fan-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  margin-top: 14px;
+}
+.fan-circle-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid #0f2138;
+  background: #fff;
+  color: #0f2138;
+  font-size: 17px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: all 0.16s ease;
+}
+.fan-circle-btn:hover { background: #0f2138; color: #f2ac28; }
+.fan-caption { text-align: center; min-width: 180px; }
+.fan-caption span { display: block; font-size: 11px; color: #64748b; text-transform: uppercase; letter-spacing: 0.06em; font-weight: 700; }
+.fan-caption strong { font-size: 15px; color: #0f2138; }
+
+/* 2. Dual-Row Smooth Infinite Marquee (from #ch-04) */
+.dual-marquee-wrap { overflow: hidden; padding: 6px 0 18px; }
+.dual-mq-row {
+  display: flex;
+  gap: 18px;
+  width: max-content;
+  margin-bottom: 18px;
+  animation: dmqLeft 38s linear infinite;
+}
+.dual-mq-row.is-reverse { animation: dmqRight 44s linear infinite; }
+.dual-marquee-wrap:hover .dual-mq-row,
+.dual-marquee-wrap.paused .dual-mq-row { animation-play-state: paused; }
+@keyframes dmqLeft { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+@keyframes dmqRight { from { transform: translateX(-50%); } to { transform: translateX(0); } }
+.dmq-card {
+  width: 280px;
+  height: 192px;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid rgba(15, 33, 56, 0.1);
+  background: #efefef;
+  position: relative;
+  display: block;
+  text-decoration: none;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.dmq-card img, .dmq-card video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.dmq-card__cap {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(15, 33, 56, 0.86);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.dmq-controls { display: flex; align-items: center; justify-content: center; gap: 12px; margin-top: 6px; font-size: 12px; color: #64748b; }
+
+/* 3. Jitter-Style Swiss Gallery Grid (borderless 3:2 #EFEFEF mats, hover motion) */
+.jitter-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 20px;
+  max-width: 980px;
+  margin: 0 auto;
+}
+.jitter-card { display: block; text-decoration: none; color: #0f2138; }
+.jitter-mat {
+  aspect-ratio: 3 / 2;
+  background: #efefef;
+  border-radius: 0;
+  overflow: hidden;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.jitter-card:hover .jitter-mat { transform: translateY(-2px); }
+.jitter-mat img, .jitter-mat video { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.jitter-card:hover .jitter-mat img, .jitter-card:hover .jitter-mat video { transform: scale(1.035); }
+.jitter-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 10px; }
+.jitter-meta strong { font-size: 14px; font-weight: 700; color: #0f2138; }
+.jitter-meta span { font-size: 12px; color: #64748b; }
+
+/* 4. Multi-Media Masonry Grid (varied aspect ratios: img / gif / mp4 / mov) */
+.masonry-media-grid {
+  columns: 3 250px;
+  column-gap: 18px;
+  max-width: 1060px;
+  margin: 0 auto;
+}
+.masonry-card {
+  break-inside: avoid;
+  margin-bottom: 18px;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid rgba(15, 33, 56, 0.1);
+  display: block;
+  text-decoration: none;
+  color: #0f2138;
+  transition: transform 0.22s ease, border-color 0.22s ease;
+}
+.masonry-card:hover { transform: translateY(-3px); border-color: #f2ac28; }
+.masonry-card img, .masonry-card video { width: 100%; height: auto; display: block; }
+.masonry-card__foot { padding: 10px 14px; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.masonry-card__foot strong { font-size: 13px; }
+.masonry-card__foot small { font-size: 11px; color: #64748b; }
+
+/* 5. Behance-Style Client Review / Feedback Card */
+.case-review-card {
+  max-width: 780px;
+  margin: 34px auto 0;
+  padding: 24px 28px;
+  border-radius: 18px;
+  background: #0f2138;
+  color: #fff;
+  border: 1px solid rgba(242, 172, 40, 0.35);
+}
+.case-review-stars { color: #f2ac28; font-size: 16px; letter-spacing: 2px; margin-bottom: 10px; }
+.case-review-quote { font-size: 17px; line-height: 1.55; font-weight: 500; margin: 0 0 12px; }
+.case-review-author { font-size: 13px; color: rgba(255, 255, 255, 0.78); }
+.case-review-author strong { color: #f2ac28; }
+
+@media (max-width: 700px) {
+  .jitter-grid { grid-template-columns: 1fr; }
+  .fan-card { width: 196px; height: 256px; }
+  .dmq-card { width: 224px; height: 154px; }
+}
+
 /* ---------- Project Detail Page ---------- */
 .back-link {
   display: flex;

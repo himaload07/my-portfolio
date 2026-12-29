@@ -3011,8 +3011,150 @@
   }
 
   /* ---------- Page Renderers ---------- */
+  function renderFanHtml(items, prefix) {
+    if (!items.length) return '<p style="text-align:center;color:var(--muted);">no works match.</p>';
+    var cards = items.map(function (it, i) {
+      var media = it.isVideo
+        ? '<video src="' + escapeHtml(it.src) + '" muted loop playsinline preload="metadata"></video>'
+        : '<img src="' + escapeHtml(it.src) + '" alt="' + escapeHtml(it.title) + '" loading="lazy" />';
+      return '<div class="fan-card" data-fan-idx="' + i + '" data-fan-href="' + escapeHtml(it.href || '') + '">' +
+        media +
+        '<div class="fan-card__play">▶</div>' +
+        '<div class="fan-card__label"><span>' + escapeHtml(it.cat || 'WORK') + '</span><strong>' + escapeHtml(it.title) + '</strong></div>' +
+        '</div>';
+    }).join('');
+    return '<div class="fan-stage" data-fan-root="' + prefix + '">' +
+      '<div class="fan-viewport">' + cards + '</div>' +
+      '<div class="fan-controls">' +
+        '<button type="button" class="fan-circle-btn" data-fan-prev aria-label="Previous">←</button>' +
+        '<div class="fan-caption"><span data-fan-cat></span><strong data-fan-title></strong></div>' +
+        '<button type="button" class="fan-circle-btn" data-fan-next aria-label="Next">→</button>' +
+      '</div></div>';
+  }
+
+  function bindFanControls(scope) {
+    scope.querySelectorAll('[data-fan-root]').forEach(function (stage) {
+      var cards = Array.prototype.slice.call(stage.querySelectorAll('.fan-card'));
+      if (!cards.length) return;
+      var idx = Math.floor(cards.length / 2);
+      var catEl = stage.querySelector('[data-fan-cat]');
+      var titEl = stage.querySelector('[data-fan-title]');
+      function update() {
+        var total = cards.length;
+        var spread = window.innerWidth < 680 ? 110 : 168;
+        cards.forEach(function (c, i) {
+          var diff = i - idx;
+          if (diff > total / 2) diff -= total;
+          if (diff < -total / 2) diff += total;
+          var abs = Math.abs(diff);
+          c.style.transform = 'translate3d(' + (diff * spread) + 'px,' + (abs * 14) + 'px,' + (-abs * 100) + 'px) rotateY(' + (-diff * 15) + 'deg) scale(' + Math.max(0.68, 1.02 - abs * 0.11) + ')';
+          c.style.zIndex = String(20 - abs);
+          c.style.opacity = abs > 3 ? '0' : String(Math.max(0.32, 1 - abs * 0.22));
+          c.classList.toggle('is-active', diff === 0);
+          var v = c.querySelector('video');
+          if (v) { if (diff === 0) v.play().catch(function () {}); else v.pause(); }
+        });
+        var active = cards[idx];
+        if (active && catEl) catEl.textContent = (active.querySelector('span') || {}).textContent || '';
+        if (active && titEl) titEl.textContent = (active.querySelector('strong') || {}).textContent || '';
+      }
+      cards.forEach(function (c, i) {
+        c.onclick = function () {
+          if (i === idx) {
+            var href = c.getAttribute('data-fan-href');
+            if (href) { window.location.href = href; return; }
+            var img = c.querySelector('img');
+            if (img) openLightbox(img.src, img.alt);
+          } else { idx = i; update(); }
+        };
+      });
+      var prev = stage.querySelector('[data-fan-prev]');
+      var next = stage.querySelector('[data-fan-next]');
+      if (prev) prev.onclick = function () { idx = (idx - 1 + cards.length) % cards.length; update(); };
+      if (next) next.onclick = function () { idx = (idx + 1) % cards.length; update(); };
+      update();
+    });
+  }
+
+  function renderDualMarqueeHtml(items) {
+    if (!items.length) return '<p style="text-align:center;color:var(--muted);">no works match.</p>';
+    function row(arr) {
+      var doubled = arr.concat(arr);
+      return doubled.map(function (it) {
+        var tag = it.href ? 'a' : 'div';
+        var hrefAttr = it.href ? ' href="' + escapeHtml(it.href) + '"' : '';
+        var media = it.isVideo
+          ? '<video src="' + escapeHtml(it.src) + '" muted loop autoplay playsinline preload="metadata"></video>'
+          : '<img src="' + escapeHtml(it.src) + '" alt="' + escapeHtml(it.title || '') + '" loading="lazy" />';
+        return '<' + tag + ' class="dmq-card"' + hrefAttr + '>' + media + (it.title ? '<span class="dmq-card__cap">' + escapeHtml(it.title) + '</span>' : '') + '</' + tag + '>';
+      }).join('');
+    }
+    var mid = Math.max(1, Math.ceil(items.length / 2));
+    var r1 = items.slice(0, mid);
+    var r2 = items.slice(mid).length ? items.slice(mid) : items;
+    return '<div class="dual-marquee-wrap" data-dmq-root>' +
+      '<div class="dual-mq-row">' + row(r1) + '</div>' +
+      '<div class="dual-mq-row is-reverse">' + row(r2) + '</div>' +
+      '<div class="dmq-controls"><button type="button" class="fan-circle-btn" data-dmq-toggle aria-label="Pause or play marquee" style="width:34px;height:34px;font-size:12px;">❚❚</button><span>Hover to pause · Click any item to inspect</span></div>' +
+      '</div>';
+  }
+
+  function bindDualMarqueeControls(scope) {
+    scope.querySelectorAll('[data-dmq-root]').forEach(function (wrap) {
+      var btn = wrap.querySelector('[data-dmq-toggle]');
+      if (btn) btn.onclick = function () {
+        var paused = wrap.classList.toggle('paused');
+        btn.textContent = paused ? '▶' : '❚❚';
+      };
+    });
+    scope.querySelectorAll('.jitter-card video').forEach(function (vid) {
+      var card = vid.closest('.jitter-card');
+      if (!card) return;
+      card.addEventListener('mouseenter', function () { vid.play().catch(function () {}); });
+      card.addEventListener('mouseleave', function () { vid.pause(); });
+    });
+  }
+
   function renderWorksCollectionHtml(list, allProjects, layout) {
     var mode = layout || 'stack';
+    if (mode === 'fan') {
+      return renderFanHtml(list.map(function (p) {
+        return { src: p.videoUrl || p.cover, isVideo: Boolean(p.videoUrl) || isVideoSource(p.cover), title: p.name, cat: p.category || ((p.tags || [])[0] || p.year || 'WORK'), href: 'project.html?slug=' + encodeURIComponent(p.slug) };
+      }), 'works');
+    }
+    if (mode === 'marquee' && list.length) {
+      return renderDualMarqueeHtml(list.map(function (p) {
+        return { src: p.videoUrl || p.cover, isVideo: Boolean(p.videoUrl) || isVideoSource(p.cover), title: p.name, href: 'project.html?slug=' + encodeURIComponent(p.slug) };
+      }));
+    }
+    if (mode === 'jitter') {
+      var jCards = list.map(function (p) {
+        var src = p.videoUrl || p.cover;
+        var isVid = Boolean(p.videoUrl) || isVideoSource(p.cover);
+        var media = isVid && !/youtube|vimeo/i.test(src)
+          ? '<video src="' + escapeHtml(src) + '" muted loop playsinline preload="metadata"></video>'
+          : '<img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" loading="lazy" />';
+        return '<a class="jitter-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
+          '<div class="jitter-mat">' + media + '</div>' +
+          '<div class="jitter-meta"><strong>' + escapeHtml(p.name) + '</strong><span>' + escapeHtml(p.category || (p.tags || []).slice(0, 2).join(' · ') || p.year || '') + '</span></div>' +
+          '</a>';
+      }).join('');
+      return '<div class="jitter-grid">' + (jCards || '<p style="text-align:center;color:var(--muted);">no works match.</p>') + '</div>';
+    }
+    if (mode === 'masonry') {
+      var mCards = list.map(function (p) {
+        var src = p.videoUrl || p.cover;
+        var isVid = Boolean(p.videoUrl) || isVideoSource(p.cover);
+        var media = isVid && !/youtube|vimeo/i.test(src)
+          ? '<video src="' + escapeHtml(src) + '" muted loop autoplay playsinline preload="metadata"></video>'
+          : '<img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" loading="lazy" />';
+        return '<a class="masonry-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
+          media +
+          '<div class="masonry-card__foot"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(p.category || p.year || '') + '</small></div>' +
+          '</a>';
+      }).join('');
+      return '<div class="masonry-media-grid">' + (mCards || '<p style="text-align:center;color:var(--muted);">no works match.</p>') + '</div>';
+    }
     if (mode === 'folder-grid') {
       var folders = list.map(function (p) {
         var idx = allProjects.indexOf(p);
@@ -3024,17 +3166,6 @@
           '</a></div>';
       }).join('');
       return '<div class="work-folder-grid">' + (folders || '<p style="text-align:center;color:var(--muted);">no works match.</p>') + '</div>';
-    }
-    if (mode === 'marquee' && list.length) {
-      var doubled = list.concat(list);
-      var track = doubled.map(function (p) {
-        return '<a class="mac-window work-marquee-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
-          windowBar(p.filename || p.slug + '.png') +
-          '<div class="mac-window-body" style="aspect-ratio:16/10;"><img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" /></div>' +
-          '<div style="padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;"><strong>' + escapeHtml(p.name) + '</strong><span class="tag-pill">' + escapeHtml(p.year || '') + '</span></div>' +
-          '</a>';
-      }).join('');
-      return '<div class="work-marquee-wrap"><div class="work-marquee-track">' + track + '</div></div>';
     }
     var entries = list.map(function (p) { return projectEntryHtml(p, allProjects.indexOf(p)); }).join('');
     if (mode === 'carousel') {
@@ -4447,11 +4578,35 @@
           '</span>';
       }).join('') + (isLiveEditOn() ? '<button type="button" class="filter-btn filter-add-btn" id="work-add-cat-btn">+ category tab</button>' : '');
       var workLayout = (curData.site.theme && curData.site.theme.workLayout) || 'stack';
+      var tplModes = [
+        ['stack', 'Stack'],
+        ['fan', '3D Fan'],
+        ['marquee', 'Dual Marquee'],
+        ['jitter', 'Jitter Grid'],
+        ['masonry', 'Masonry'],
+        ['carousel', 'Carousel']
+      ];
+      var tplSwitchHtml = '<div class="template-switcher-bar"><span class="template-switcher-lbl">View</span>' +
+        tplModes.map(function (m) {
+          return '<button type="button" class="tpl-switch-btn ' + (workLayout === m[0] ? 'active' : '') + '" data-work-tpl="' + m[0] + '">' + m[1] + '</button>';
+        }).join('') + '</div>';
       var listHtml = filtered.length
         ? renderWorksCollectionHtml(filtered, projects, workLayout)
         : '<div style="text-align:center;padding:56px 20px;border:1px dashed var(--line-strong);border-radius:16px;color:var(--muted);max-width:680px;margin:0 auto;">no projects in <strong>' + escapeHtml(activeCat) + '</strong> yet — add one in edit mode or inside <strong>admin.html → ▣ works</strong>.</div>';
       var wp = curData.worksPage || {};
-      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="worksPage.pageBadge">' + escapeHtml(wp.pageBadge || ('archive · ' + projects.length + ' works')) + '</span><h1 data-edit="worksPage.heading">' + escapeHtml(wp.heading || 'selected works') + '</h1><p data-edit="worksPage.pageSubtitle">' + escapeHtml(wp.pageSubtitle || 'browse case studies by category, or edit/duplicate right in place.') + '</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div>' + listHtml + '</div>' + contactCtaHtml(curData, false);
+      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="worksPage.pageBadge">' + escapeHtml(wp.pageBadge || ('archive · ' + projects.length + ' works')) + '</span><h1 data-edit="worksPage.heading">' + escapeHtml(wp.heading || 'selected works') + '</h1><p data-edit="worksPage.pageSubtitle">' + escapeHtml(wp.pageSubtitle || 'browse case studies by category, or edit/duplicate right in place.') + '</p></div><div class="filter-bar">' + filterHtml + '</div>' + tplSwitchHtml + '<div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div>' + listHtml + '</div>' + contactCtaHtml(curData, false);
+      root.querySelectorAll('[data-work-tpl]').forEach(function (btn) {
+        btn.onclick = function () {
+          var nextMode = btn.getAttribute('data-work-tpl');
+          var d = loadData();
+          d.site = d.site || {};
+          d.site.theme = d.site.theme || {};
+          d.site.theme.workLayout = nextMode;
+          saveData(d);
+          drawList(activeCat);
+          showToast('template switched to ' + btn.textContent + ' ✓');
+        };
+      });
       root.querySelectorAll('.filter-btn[data-tag]').forEach(function (btn) { btn.addEventListener('click', function () { drawList(btn.getAttribute('data-tag')); }); });
       root.querySelectorAll('[data-del-cat]').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
@@ -4476,6 +4631,8 @@
         };
       }
       bindCarouselControls(root);
+      bindFanControls(root);
+      bindDualMarqueeControls(root);
       bindInteractiveControls(root);
       applyInlineEditAttributes();
       hydrateLocalMedia(root);
@@ -4523,13 +4680,42 @@
         linksHtml +
         '</div>'
       : '';
+    var reviewObj = project.review && project.review.quote ? project.review : null;
+    var reviewHtml = reviewObj
+      ? '<div class="case-review-card"><div class="case-review-stars">' + '★★★★★'.slice(0, Math.max(1, Math.min(5, Number(reviewObj.rating) || 5))) + '</div><p class="case-review-quote">“' + escapeHtml(reviewObj.quote) + '”</p><div class="case-review-author"><strong>' + escapeHtml(reviewObj.author || 'Client') + '</strong>' + (reviewObj.role ? ' · ' + escapeHtml(reviewObj.role) : '') + '</div></div>'
+      : '';
+    var pTpl = project.showcaseTemplate || 'behance';
+    var galleryWrapHtml = '';
+    if ((project.gallery || []).length) {
+      if (pTpl === 'fan') {
+        galleryWrapHtml = renderFanHtml((project.gallery || []).map(function (m, gi) {
+          return { src: m, isVideo: isVideoSource(m), title: 'Frame ' + (gi + 1), cat: project.name };
+        }), 'proj-' + idx);
+      } else if (pTpl === 'marquee') {
+        galleryWrapHtml = renderDualMarqueeHtml((project.gallery || []).map(function (m, gi) {
+          return { src: m, isVideo: isVideoSource(m), title: 'Slide ' + (gi + 1) };
+        }));
+      } else if (pTpl === 'masonry') {
+        galleryWrapHtml = '<div class="masonry-media-grid">' + (project.gallery || []).map(function (m, gi) {
+          return '<div class="masonry-card">' + renderUniversalMediaHtml(m, 'media ' + (gi + 1), '') + '</div>';
+        }).join('') + '</div>';
+      } else {
+        galleryWrapHtml = '<div class="gallery-grid">' + galleryHtml + '</div>';
+      }
+    }
+    var pTplBar = '<div class="template-switcher-bar" style="margin:24px auto 12px;"><span class="template-switcher-lbl">Template</span>' +
+      [['behance', 'Behance Stack'], ['fan', '3D Fan'], ['marquee', 'Dual Marquee'], ['masonry', 'Masonry']].map(function (tm) {
+        return '<button type="button" class="tpl-switch-btn ' + (pTpl === tm[0] ? 'active' : '') + '" data-proj-tpl="' + tm[0] + '">' + tm[1] + '</button>';
+      }).join('') + '</div>';
     root.innerHTML =
       '<div class="container"><div class="case-header"><a class="back-link" href="work.html">← all works</a><div class="project-badge-row"><span class="speech-pill" data-edit="projects.' + idx + '.name">' + escapeHtml(project.name) + '</span><span class="tag-pill" data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</span></div><h1 data-edit="projects.' + idx + '.tagline">' + escapeHtml(project.tagline) + '</h1><p class="case-lead" data-edit="projects.' + idx + '.summary">' + escapeHtml(project.summary) + '</p><div class="case-meta-strip"><div><small>context / client</small><strong data-edit="projects.' + idx + '.client">' + escapeHtml(project.client) + '</strong></div><div><small>role</small><strong data-edit="projects.' + idx + '.role">' + escapeHtml(project.role) + '</strong></div><div><small>year</small><strong data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</strong></div></div>' + caseBehance + '</div>' +
       '<div style="max-width:920px;margin:0 auto;"><div class="mac-window">' + windowBar(project.filename || (project.videoUrl || isVideoSource(project.cover) ? project.slug + '.mp4' : project.slug + '.jpg')) + ((project.videoUrl || isVideoSource(project.cover)) ? renderUniversalMediaHtml(project.videoUrl || project.cover, project.name, '') : '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div>') + '</div>' +
       '<div class="edit-add-row" style="margin-top:10px;max-width:920px;"><button type="button" class="add-pill" id="proj-hero-vid-btn">✎ ' + (project.videoUrl ? 'change / remove hero video url' : 'set hero video url') + '</button></div></div>' +
       '<div class="case-story"><span class="story-eyebrow">the story</span><div class="story-block"><h2>the brief</h2><p data-edit="projects.' + idx + '.story.brief">' + escapeHtml((project.story || {}).brief) + '</p></div><div class="story-block"><h2>what i made</h2><p data-edit="projects.' + idx + '.story.made">' + escapeHtml((project.story || {}).made) + '</p></div><div class="story-block"><h2>how it landed</h2><p data-edit="projects.' + idx + '.story.outcome">' + escapeHtml((project.story || {}).outcome) + '</p></div></div>' +
+      reviewHtml +
       (videosHtml ? '<div style="max-width:920px;margin:28px auto 0;">' + videosHtml + '</div>' : '') +
-      '<div class="gallery-grid">' + galleryHtml + '</div>' +
+      pTplBar +
+      galleryWrapHtml +
       '<div class="edit-add-row" style="max-width:920px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">' +
       '  <button type="button" class="add-pill" id="proj-add-img">+ add media (img / gif / mp4 / mov)</button>' +
       '  <button type="button" class="add-pill" id="proj-add-vid-url">+ add video url</button>' +
@@ -4655,12 +4841,24 @@
       };
     });
     // Fullscreen gallery lightbox in visitor mode
+    root.querySelectorAll('[data-proj-tpl]').forEach(function (btn) {
+      btn.onclick = function () {
+        var mode = btn.getAttribute('data-proj-tpl');
+        var latest = loadData();
+        if (latest.projects[idx]) latest.projects[idx].showcaseTemplate = mode;
+        saveData(latest);
+        rerenderCurrentPage();
+        showToast('case study template: ' + btn.textContent + ' ✓');
+      };
+    });
     root.querySelectorAll('.gallery-grid img').forEach(function (img) {
       img.addEventListener('click', function () {
         if (isLiveEditOn()) return;
         openLightbox(img.src, img.alt);
       });
     });
+    bindFanControls(root);
+    bindDualMarqueeControls(root);
     hydrateLocalMedia(root);
   }
 

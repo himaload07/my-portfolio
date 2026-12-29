@@ -469,6 +469,7 @@
           '  <div class="admin-grid-2">' +
           '    <div class="field"><label>work badge name</label><input data-pf="name" data-idx="' + i + '" value="' + esc(p.name) + '" /></div>' +
           '    <div class="field"><label>category tab</label><select data-pf="category" data-idx="' + i + '">' + catOpts + '</select></div>' +
+          '    <div class="field"><label>showcase template</label><select data-pf="showcaseTemplate" data-idx="' + i + '"><option value="behance"' + ((!p.showcaseTemplate || p.showcaseTemplate === 'behance') ? ' selected' : '') + '>Behance Stack</option><option value="fan"' + (p.showcaseTemplate === 'fan' ? ' selected' : '') + '>3D Fan Gallery</option><option value="marquee"' + (p.showcaseTemplate === 'marquee' ? ' selected' : '') + '>Dual Marquee</option><option value="masonry"' + (p.showcaseTemplate === 'masonry' ? ' selected' : '') + '>Masonry Grid</option></select></div>' +
           '    <div class="field"><label>url slug</label><input data-pf="slug" data-idx="' + i + '" value="' + esc(p.slug) + '" /></div>' +
           '    <div class="field"><label>window filename</label><input data-pf="filename" data-idx="' + i + '" value="' + esc(p.filename) + '" /></div>' +
           '    <div class="field"><label>tags (comma separated)</label><input data-pf="tags" data-idx="' + i + '" value="' + esc((p.tags || []).join(', ')) + '" /></div>' +
@@ -485,6 +486,10 @@
           '    <div class="field"><label>what i made</label><textarea data-pf="story.made" data-idx="' + i + '" style="min-height:74px;">' + esc((p.story || {}).made) + '</textarea></div>' +
           '  </div>' +
           '  <div class="field" style="margin-top:10px;"><label>how it landed (outcome)</label><textarea data-pf="story.outcome" data-idx="' + i + '" style="min-height:68px;">' + esc((p.story || {}).outcome) + '</textarea></div>' +
+          '  <div class="admin-grid-2" style="margin-top:10px;padding-top:10px;border-top:1px dashed var(--line);">' +
+          '    <div class="field"><label>client review quote (optional)</label><input data-pf="review.quote" data-idx="' + i + '" value="' + esc((p.review || {}).quote || '') + '" placeholder="Himal delivered sharp edits ahead of deadline!" /></div>' +
+          '    <div class="field"><label>review author &amp; rating (1-5)</label><div style="display:flex;gap:6px;"><input data-pf="review.author" data-idx="' + i + '" value="' + esc((p.review || {}).author || '') + '" placeholder="Client Name" style="flex:2;" /><input data-pf="review.rating" data-idx="' + i + '" value="' + esc((p.review || {}).rating || '5') + '" placeholder="5" style="width:52px;" /></div></div>' +
+          '  </div>' +
           '  <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
           '    <button type="button" class="pill-btn primary small" data-action="save" data-idx="' + i + '">save work</button>' +
           '    <button type="button" class="pill-btn secondary small" data-action="add-gallery" data-idx="' + i + '">+ add media (img / gif / mp4 / mov)</button>' +
@@ -649,6 +654,9 @@
             else if (field.indexOf('story.') === 0) {
               item.story = item.story || {};
               item.story[field.split('.')[1]] = val;
+            } else if (field.indexOf('review.') === 0) {
+              item.review = item.review || {};
+              item.review[field.split('.')[1]] = val;
             } else item[field] = val;
           });
           DS.saveData(latest);
