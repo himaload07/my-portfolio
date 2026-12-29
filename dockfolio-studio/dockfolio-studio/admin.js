@@ -756,8 +756,11 @@
             var hit = tracks.filter(function (x) { return x.id === id; })[0];
             if (!hit) return;
             var pv = document.getElementById('mus-preview');
-            var typed = new Blob([hit.blob], { type: hit.type || hit.blob.type || 'audio/mpeg' });
-            pv.style.display = 'block'; pv.volume = 0.85; pv.src = URL.createObjectURL(typed); pv.play().catch(function () {});
+            var ext = String(hit.name || '').toLowerCase().split('.').pop();
+            var mime = hit.type || (ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : 'audio/mpeg');
+            var typed = hit.data instanceof ArrayBuffer ? new Blob([hit.data], { type: mime }) : new Blob([hit.blob], { type: mime });
+            pv.style.display = 'block'; pv.volume = 0.85; pv.src = URL.createObjectURL(typed);
+            pv.play().catch(function (err) { DS.showToast('Playback error: ' + (err && err.message ? err.message : 'try MP3/WAV')); });
           };
         });
         box.querySelectorAll('[data-del-id]').forEach(function (btn) {

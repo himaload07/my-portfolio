@@ -94,7 +94,7 @@
 
   window.DEFAULT_PORTFOLIO_DATA = {
     schemaVersion: 2,
-    publishedAt: '2026-12-28T17:45:00.000Z',
+    publishedAt: '2026-12-29T07:35:00.000Z',
     auth: {
       salt: 'dockfolio-studio-v1',
       hash: '',
@@ -106,7 +106,8 @@
       logoUrl: 'logo.png',
       logoMode: 'image',
       logoHeight: 28,
-      role: 'video editor & graphic designer · 2026',
+      role: 'visual designer',
+      subRole: 'Video Editor & Graphic Designer',
       cursorLabel: 'pune, in',
       heroSubtitle:
         'Video editing, brand identities, commercial ads & AI-assisted visuals — crafted with Adobe Creative Suite and modern creative tools.',
@@ -199,7 +200,7 @@
       photoFilename: 'himal-oad.jpg',
       photo: 'portrait.jpg',
       paragraphs: [
-        'I am a passionate Video Editor and Graphic Designer with 2+ years of professional experience. I specialize in creating engaging visual content, brand identities, commercial videos, and social media creatives.',
+        'I am a passionate Video Editor and Graphic Designer with 1.5 years of professional experience. I specialize in creating engaging visual content, brand identities, commercial videos, and social media creatives.',
         'Along with expertise in Adobe Photoshop, Illustrator, Premiere Pro, and After Effects, I also work with advanced AI image and video generation tools — including ChatGPT, Gemini, Agentic AI, Runway ML, and HeyGen — to combine creativity and technology for high-impact visuals.'
       ],
       skills: [
@@ -454,6 +455,8 @@
       socialLinks: [
         { id: 'soc-1', platform: 'linkedin', label: 'LinkedIn', url: 'https://www.linkedin.com/in/himaload07/' },
         { id: 'soc-2', platform: 'behance', label: 'Behance', url: 'https://www.behance.net/himaload07' },
+        { id: 'soc-5', platform: 'instagram', label: 'Instagram', url: 'https://instagram.com/' },
+        { id: 'soc-6', platform: 'youtube', label: 'YouTube', url: 'https://youtube.com/' },
         { id: 'soc-3', platform: 'whatsapp', label: 'WhatsApp', url: 'https://wa.me/918806037904' },
         { id: 'soc-4', platform: 'email', label: 'Email', url: 'mailto:himaload07@gmail.com' }
       ]

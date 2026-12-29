@@ -839,7 +839,6 @@
       headerHost.innerHTML =
         '<header class="menubar">' +
         '  <div class="menubar-left">' +
-        '    <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Menu">menu</button>' +
         '    <a href="index.html" class="menubar-brand menubar-brand-wrap">' + brandInner + '</a>' +
         '    <nav class="menubar-nav" aria-label="Primary">' +
         '      <a href="index.html" class="' + (page === 'home' ? 'active' : '') + '">home</a>' +
@@ -853,6 +852,7 @@
         '  <div class="menubar-right">' +
         '    <span class="status-pill"><span class="status-dot ' + (site.availabilityOnline ? '' : 'offline') + '"></span><span data-edit="site.availabilityText">' + escapeHtml(site.availabilityText) + '</span></span>' +
         '    <a class="say-hi-link" href="contact.html">say hi</a>' +
+        '    <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Menu">menu</button>' +
         '  </div>' +
         '</header>' +
         '<div class="mobile-drawer" id="mobile-drawer">' +
@@ -2761,7 +2761,8 @@
 
     var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
     var worksMarkup = renderWorksCollectionHtml(data.projects || [], data.projects || [], workLayout);
-    var heroBadgeText = escapeHtml(s.role || 'video editor & graphic designer · 2026');
+    var heroBadgeText = escapeHtml(s.role || 'visual designer');
+    var heroSubRoleText = escapeHtml(s.subRole || 'Video Editor & Graphic Designer');
     var heroTitleText = stripHtmlToText(s.brand || 'HIMAL OAD');
     var heroSubHtml = /<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.heroSubtitle || '')) ? sanitizeRichHtml(s.heroSubtitle) : escapeHtml(s.heroSubtitle);
     var waveBars = '';
@@ -2772,6 +2773,7 @@
     root.innerHTML =
       '<section class="hero-canvas editor-hero" id="top" data-lut="default">' +
       '  <div class="nle-scan-beam" id="nle-scan-beam" aria-hidden="true"></div>' +
+      '  <div class="ed-cursor-glow" id="ed-cursor-glow" aria-hidden="true"></div>' +
       '  <span class="vf-corner vf-tl"></span><span class="vf-corner vf-tr"></span><span class="vf-corner vf-bl"></span><span class="vf-corner vf-br"></span>' +
       '  <div class="vf-rec-bar"><span><span class="vf-rec-dot"></span>Pr · PROGRAM MONITOR · 24 FPS</span><span id="vf-live-res">1920×1080 · LUT: STANDARD</span></div>' +
       '  <div class="ed-3d-layer ed-layer-tools" data-px="1.2" aria-hidden="true">' +
@@ -2787,7 +2789,8 @@
       '  <div class="ed-3d-layer ed-layer-kf" data-px="0.9" aria-hidden="true"><span class="ed-kf-diamond"></span><span>KEYFRAME · EASE</span></div>' +
       '  <div class="editor-center" id="hero-center-box">' +
       (!hidden.role ? '    <div class="hero-piece" data-hpiece="role"' + pieceStyle('role') + '>' + pieceBar('role', 'badge') + '<span class="cinema-role-pill"><span class="pulse-dot"></span><span data-edit="site.role">' + heroBadgeText + '</span></span></div>' : '') +
-      (!hidden.title ? '    <div class="hero-piece" data-hpiece="title"' + pieceStyle('title') + '>' + pieceBar('title', 'title') + '<div class="editor-title-box"><span class="ed-dim-tag">COMP · HIMAL_2026</span><span class="eh tl"></span><span class="eh tr"></span><span class="eh bl"></span><span class="eh br"></span><h1 class="editor-hero-title" data-edit="site.brand">' + escapeHtml(heroTitleText) + '</h1></div></div>' : '') +
+      (!hidden.title ? '    <div class="hero-piece" data-hpiece="title"' + pieceStyle('title') + '>' + pieceBar('title', 'title') + '<div class="editor-title-box ed-box-host"><span class="ed-transform-frame" aria-hidden="true"><span class="eh tl"></span><span class="eh tr"></span><span class="eh bl"></span><span class="eh br"></span><span class="ed-mouse-cursor"><svg viewBox="0 0 24 24" fill="#f6f5f1" stroke="#0f2138" stroke-width="1.6" stroke-linejoin="round"><path d="M5 3l14 9.5-6.2 1.2L9.5 20 5 3Z"/></svg><i class="ed-click-ring"></i></span></span><h1 class="editor-hero-title" data-edit="site.brand">' + escapeHtml(heroTitleText) + '</h1></div></div>' : '') +
+      '    <div class="editor-subrole" data-edit="site.subRole">' + heroSubRoleText + '</div>' +
       (!hidden.subtitle ? '    <div class="hero-piece" data-hpiece="subtitle"' + pieceStyle('subtitle') + '>' + pieceBar('subtitle', 'text') + '<p class="editor-hero-sub" data-edit="site.heroSubtitle">' + heroSubHtml + '</p></div>' : '') +
       '    <div class="editor-hero-actions">' +
       '      <a class="editor-cta-primary" href="#showreel">▶ watch showreel</a>' +
@@ -2802,8 +2805,6 @@
       '        <div class="nle-audio-bar">' +
       '          <button type="button" class="nle-audio-pill" id="nle-audio-pill" title="Play / pause background music">♪ music</button>' +
       '          <button type="button" class="nle-song-upload" id="nle-next-song" title="Next song in playlist" hidden>⏭</button>' +
-      '          <button type="button" class="nle-song-upload" id="nle-song-pick" title="Upload MP3 / WAV / M4A songs to playlist">+ upload song</button>' +
-      '          <input type="file" id="nle-song-file" accept="audio/*" multiple hidden />' +
       '        </div>' +
       '      </div>' +
       '      <div class="nle-lut-group">' +
@@ -2864,11 +2865,12 @@
     var hasCustomTrack = false;
     var playlist = [], trackIdx = 0;
 
-    function updateAudioUi(isPlaying) {
+    function updateAudioUi(isPlaying, blocked) {
       if (!audioBtn) return;
       audioBtn.classList.toggle('playing', !!isPlaying);
-      audioBtn.textContent = isPlaying ? '❚❚ music' : '♪ music';
-      audioBtn.title = isPlaying ? 'Pause music' : 'Play music (click anywhere to unlock if blocked)';
+      audioBtn.classList.toggle('needs-tap', !!blocked && !isPlaying);
+      audioBtn.textContent = isPlaying ? '❚❚ music' : (blocked ? '♪ tap sound' : '♪ music');
+      audioBtn.title = isPlaying ? 'Pause music' : (blocked ? 'Browser blocked autoplay — tap anywhere to start music!' : 'Play music');
     }
 
     function loadTrackAt(idx, autoStart) {
@@ -2891,15 +2893,29 @@
       }
     }
 
+    function audioMimeFromName(name, fallback) {
+      var ext = String(name || '').toLowerCase().split('.').pop();
+      if (ext === 'mp3') return 'audio/mpeg';
+      if (ext === 'wav') return 'audio/wav';
+      if (ext === 'm4a' || ext === 'aac' || ext === 'mp4') return 'audio/mp4';
+      if (ext === 'ogg' || ext === 'opus') return 'audio/ogg';
+      if (ext === 'flac') return 'audio/flac';
+      return fallback || 'audio/mpeg';
+    }
+
     function hydrateSavedPlaylist(autoStart) {
       var siteMusic = (loadData().site && loadData().site.music) || {};
       var hosted = Array.isArray(siteMusic.urls) ? siteMusic.urls : [];
       loadMusicTracks().then(function (idbTracks) {
         var combined = [];
         idbTracks.forEach(function (t) {
-          if (!t || !t.blob) return;
-          var typedBlob = t.blob instanceof Blob ? new Blob([t.blob], { type: t.type || t.blob.type || 'audio/mpeg' }) : null;
-          if (typedBlob) combined.push({ id: t.id, name: t.name, url: URL.createObjectURL(typedBlob), local: true });
+          if (!t) return;
+          var mime = audioMimeFromName(t.name, t.type);
+          if (t.data instanceof ArrayBuffer) {
+            combined.push({ id: t.id, name: t.name, url: URL.createObjectURL(new Blob([t.data], { type: mime })), local: true });
+          } else if (t.blob instanceof Blob) {
+            combined.push({ id: t.id, name: t.name, url: URL.createObjectURL(new Blob([t.blob], { type: mime })), local: true });
+          }
         });
         hosted.forEach(function (h) {
           if (h && h.url) combined.push({ name: h.name || h.url.split('/').pop(), url: h.url, local: false });
@@ -3024,9 +3040,10 @@
           cleanupUnlock();
         }
         if (synthCtx.state === 'suspended') {
+          updateAudioUi(false, true);
           synthCtx.resume().then(function () {
             if (!userPaused && audioWanted && playing && !heroOut) beginLoop();
-          }).catch(function () { updateAudioUi(false); });
+          }).catch(function () { updateAudioUi(false, true); });
         } else {
           beginLoop();
         }
@@ -3091,7 +3108,7 @@
               updateAudioUi(true);
               cleanupUnlock();
             }).catch(function () {
-              updateAudioUi(false);
+              updateAudioUi(false, true);
             });
           } else {
             updateAudioUi(true);
@@ -3152,6 +3169,29 @@
     }, 65);
     renderPos();
 
+    // Subtle mouse-tracking studio spotlight glow + smooth 3D layer parallax on desktop hero (v63)
+    var glowEl = hero.querySelector('#ed-cursor-glow');
+    var pxLayers = hero.querySelectorAll('.ed-3d-layer[data-px]');
+    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+      hero.addEventListener('pointermove', function (e) {
+        var r = hero.getBoundingClientRect();
+        var mx = e.clientX - r.left, my = e.clientY - r.top;
+        if (glowEl) {
+          glowEl.style.opacity = '1';
+          glowEl.style.transform = 'translate(' + (mx - 190).toFixed(0) + 'px,' + (my - 190).toFixed(0) + 'px)';
+        }
+        var nx = (mx / Math.max(1, r.width)) - 0.5;
+        var ny = (my / Math.max(1, r.height)) - 0.5;
+        pxLayers.forEach(function (el) {
+          var depth = Number(el.getAttribute('data-px')) || 0.8;
+          el.style.transform = 'translate3d(' + (-nx * 18 * depth).toFixed(1) + 'px,' + (-ny * 14 * depth).toFixed(1) + 'px,0)';
+        });
+      });
+      hero.addEventListener('pointerleave', function () {
+        if (glowEl) glowEl.style.opacity = '0';
+        pxLayers.forEach(function (el) { el.style.transform = ''; });
+      });
+    }
     if (playBtn) playBtn.onclick = function () {
       playing = !playing;
       playBtn.textContent = playing ? '❚❚ PAUSE' : '▶ PLAY';
@@ -3180,11 +3220,11 @@
       }
     }
     function cleanupUnlock() {
-      ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+      ['pointerdown', 'click', 'keydown', 'touchstart', 'touchend'].forEach(function (ev) {
         document.removeEventListener(ev, unlockOnFirstGesture, true);
       });
     }
-    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+    ['pointerdown', 'click', 'keydown', 'touchstart', 'touchend'].forEach(function (ev) {
       document.addEventListener(ev, unlockOnFirstGesture, { capture: true, passive: true });
     });
     hydrateSavedPlaylist(true);
@@ -3884,7 +3924,7 @@
       '    </div>' +
       '  </div>' +
       '  <section class="about-open-section">' +
-      '    <div class="about-open-head"><h2>Work Experience</h2><small>2+ years · roles &amp; freelancing</small></div>' +
+      '    <div class="about-open-head"><h2>Work Experience</h2><small>1.5 years · roles &amp; freelancing</small></div>' +
            expRows +
       '    <div class="edit-add-row" style="max-width:960px;"><button type="button" class="add-pill" data-quick="add-exp">+ add experience</button></div>' +
       '  </section>' +
@@ -4185,13 +4225,13 @@
 
     var tourStops = {
       home: [
-        { x: 6, prop: 'cam', title: 'Action! I’m mini-Himal', sub: 'Check out my Premiere Pro timeline!' },
+        { x: 6, prop: 'cam', title: 'Action! I’m Himal', sub: 'Check out my Premiere Pro timeline!' },
         { x: 18, prop: 'wave', title: 'Welcome to my portfolio!', sub: 'Scroll down to watch my Showreel.' },
         { x: 58, prop: 'laptop', title: 'Try clicking the LUTs!', sub: 'Standard · Amber · Noir · Cyber live!' },
-        { x: 84, prop: 'cam', title: '2+ yrs crafting motion', sub: 'Hit About or Works to explore!' }
+        { x: 84, prop: 'cam', title: '1.5 yrs crafting motion', sub: 'Hit About or Works to explore!' }
       ],
       about: [
-        { x: 78, prop: 'laptop', title: 'Hey! Here’s my story', sub: '2+ yrs editing, design & AI workflows.' },
+        { x: 78, prop: 'laptop', title: 'Hey! Here’s my story', sub: '1.5 yrs editing, design & AI workflows.' },
         { x: 22, prop: 'laptop', title: 'Love the 3D dock?', sub: 'Hover Ae, Pr, Ai, Ps, Id & Ca!' },
         { x: 70, prop: 'wave', title: 'Click any skill pill!', sub: 'It filters my matching works live.' },
         { x: 14, prop: 'laptop', title: 'मराठी · हिंदी · नेपाली · EN', sub: 'Scroll down to see all my credentials.' }
@@ -4230,15 +4270,15 @@
     wrap.id = 'himal-buddy';
     wrap.className = 'himal-buddy buddy-walker';
     wrap.style.left = currentX + '%';
-    wrap.setAttribute('aria-label', 'Mini Himal living tour guide');
+    wrap.setAttribute('aria-label', 'Himal living tour guide');
     wrap.innerHTML =
       '<div class="hb-bubble" id="hb-bubble">' +
         '<button type="button" class="hb-close" id="hb-close" title="Hide guide" aria-label="Hide guide">×</button>' +
         '<strong id="hb-title">' + escapeHtml(stops[0].title) + '</strong>' +
         '<span id="hb-sub">' + escapeHtml(stops[0].sub) + '</span>' +
       '</div>' +
-      '<button type="button" class="hb-fig" id="hb-fig" title="Click mini-Himal!">' +
-        '<img id="hb-img" src="' + (propImgMap[stops[0].prop] || propImgMap.wave) + '" alt="Mini Himal 3D character" />' +
+      '<button type="button" class="hb-fig" id="hb-fig" title="Click Himal!">' +
+        '<img id="hb-img" src="' + (propImgMap[stops[0].prop] || propImgMap.wave) + '" alt="Himal 3D character" />' +
         '<i class="hb-shadow" aria-hidden="true"></i>' +
       '</button>';
     document.body.appendChild(wrap);
@@ -4378,18 +4418,26 @@
   }
   function addMusicFiles(fileList) {
     var arr = Array.prototype.slice.call(fileList || []);
-    return openMusicDb().then(function (db) {
-      return new Promise(function (resolve, reject) {
-        var tx = db.transaction(MUSIC_STORE, 'readwrite');
-        var st = tx.objectStore(MUSIC_STORE);
-        var saved = [];
-        arr.forEach(function (f, i) {
-          var rec = { id: 'trk_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 9999), name: f.name, type: f.type || 'audio/mpeg', size: f.size || 0, blob: f };
-          st.put(rec);
-          saved.push(rec);
+    return Promise.all(arr.map(function (f) {
+      return f.arrayBuffer().then(function (buf) {
+        var ext = String(f.name || '').toLowerCase().split('.').pop();
+        var mime = f.type || (ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : 'audio/mpeg');
+        return { name: f.name, type: mime, size: f.size || buf.byteLength, data: buf, blob: new Blob([buf], { type: mime }) };
+      });
+    })).then(function (items) {
+      return openMusicDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(MUSIC_STORE, 'readwrite');
+          var st = tx.objectStore(MUSIC_STORE);
+          var saved = [];
+          items.forEach(function (it, i) {
+            var rec = { id: 'trk_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 9999), name: it.name, type: it.type, size: it.size, data: it.data };
+            st.put(rec);
+            saved.push({ id: rec.id, name: rec.name, type: rec.type, size: rec.size, blob: it.blob });
+          });
+          tx.oncomplete = function () { resolve(saved); };
+          tx.onerror = function () { reject(tx.error); };
         });
-        tx.oncomplete = function () { resolve(saved); };
-        tx.onerror = function () { reject(tx.error); };
       });
     });
   }
