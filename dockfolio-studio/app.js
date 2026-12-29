@@ -327,21 +327,36 @@
     return data;
   }
 
+  function mergeUserContentVault(baseData, vault) {
+    var out = deepClone(baseData || {});
+    if (!vault || typeof vault !== 'object') return out;
+    if (Array.isArray(vault.projects)) out.projects = deepClone(vault.projects);
+    if (Array.isArray(vault.templates)) out.templates = deepClone(vault.templates);
+    if (vault.aboutOverride && typeof vault.aboutOverride === 'object') {
+      out.about = Object.assign({}, out.about || {}, deepClone(vault.aboutOverride));
+    }
+    if (vault.contactOverride && typeof vault.contactOverride === 'object') {
+      out.contact = Object.assign({}, out.contact || {}, deepClone(vault.contactOverride));
+    }
+    if (vault.vaultUpdatedAt) out.vaultUpdatedAt = vault.vaultUpdatedAt;
+    return out;
+  }
+
   function loadData() {
-    var fallback = ensureTheme(deepClone(window.DEFAULT_PORTFOLIO_DATA || {}));
+    var baseRaw = mergeUserContentVault(window.DEFAULT_PORTFOLIO_DATA || {}, window.USER_PORTFOLIO_CONTENT || null);
+    var fallback = ensureTheme(deepClone(baseRaw));
+    if (!Array.isArray(fallback.templates)) fallback.templates = [];
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
       var saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return fallback;
-      // If a newer published data.js was deployed to GitHub Pages, prefer it over stale browser cache!
-      if (fallback.publishedAt) {
-        var pubTs = Date.parse(fallback.publishedAt) || 0;
-        var locTs = Math.max(Date.parse(saved.updatedAt || '') || 0, Date.parse(saved.publishedAt || '') || 0);
-        if (pubTs > locTs) {
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback)); } catch (e2) {}
-          return fallback;
-        }
+      // If a newer published data.js OR portfolio-content/projects.js was deployed, prefer it over stale browser cache!
+      var pubTs = Math.max(Date.parse(fallback.publishedAt || '') || 0, Date.parse(fallback.vaultUpdatedAt || '') || 0);
+      var locTs = Math.max(Date.parse(saved.updatedAt || '') || 0, Date.parse(saved.publishedAt || '') || 0, Date.parse(saved.vaultUpdatedAt || '') || 0);
+      if (pubTs > locTs) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback)); } catch (e2) {}
+        return fallback;
       }
       return migrateStalePortfolioLabels(ensureTheme(Object.assign({}, fallback, saved, {
         auth: Object.assign({}, fallback.auth, saved.auth || {}),
@@ -351,7 +366,8 @@
         about: Object.assign({}, fallback.about, saved.about || {}),
         contents: Object.assign({}, fallback.contents, saved.contents || {}),
         worksPage: Object.assign({}, fallback.worksPage, saved.worksPage || {}),
-        contact: Object.assign({}, fallback.contact, saved.contact || {})
+        contact: Object.assign({}, fallback.contact, saved.contact || {}),
+        templates: Array.isArray(saved.templates) ? saved.templates : (fallback.templates || [])
       })));
     } catch (e) {
       return fallback;
@@ -652,7 +668,7 @@
     }, 550);
   }
 
-  /* ---------- GitHub Config & Publish API ---------- */
+  /* ---------- GitHub Config & Overwrite-Safe Publish API ---------- */
   function loadGitHubConfig() {
     try {
       var raw = localStorage.getItem(GH_CONFIG_KEY);
@@ -665,24 +681,220 @@
   function saveGitHubConfig(cfg) { localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(cfg)); }
   function clearGitHubConfig() { localStorage.removeItem(GH_CONFIG_KEY); }
 
-  async function publishToGitHub(data, commitMessage) {
-    var cfg = loadGitHubConfig();
+  function encodeRepoPath(p) {
+    return String(p || '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+|\/+$/g, '')
+      .split('/')
+      .filter(Boolean)
+      .map(encodeURIComponent)
+      .join('/');
+  }
+
+  function arrayBufferToBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var chunkSize = 0x8000;
+    var binary = '';
+    for (var i = 0; i < bytes.length; i += chunkSize) {
+      var sub = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode.apply(null, sub);
+    }
+    return btoa(binary);
+  }
+
+  function ghErrorMessage(status, ctx) {
+    if (status === 401) return 'github token invalid or expired (401) — check your fine-grained PAT.';
+    if (status === 403) return 'github permission denied (403) — grant "Contents: Read and write" to this repo.';
+    if (status === 404) return 'github repo, branch, or path not found (404) during ' + ctx + '.';
+    return 'github ' + ctx + ' failed (' + status + ').';
+  }
+
+  async function uploadFileToGitHub(cfg, rawPath, base64Content, commitMessage) {
+    cfg = cfg || loadGitHubConfig();
     if (!cfg.owner || !cfg.repo || !cfg.token) {
       throw new Error('connect your github repo & token first in admin → security & github.');
     }
-    var filePath = (cfg.path || 'data.js').replace(/^\/+/, '');
-    var branch = cfg.branch || 'main';
-    var apiBase = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/contents/' + filePath;
-    var headers = { Authorization: 'Bearer ' + cfg.token.trim(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
-    var sha = null;
-    var getRes = await fetch(apiBase + '?ref=' + encodeURIComponent(branch), { headers: headers });
-    if (getRes.ok) sha = (await getRes.json()).sha || null;
-    else if (getRes.status !== 404) throw new Error('github lookup failed (' + getRes.status + ')');
-    var body = { message: commitMessage || 'Update portfolio via Master Studio', content: utf8ToBase64(buildDataJsSource(data)), branch: branch };
-    if (sha) body.sha = sha;
-    var putRes = await fetch(apiBase, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
-    if (!putRes.ok) throw new Error('github publish failed (' + putRes.status + ')');
-    return await putRes.json();
+    var filePath = encodeRepoPath(rawPath);
+    if (!filePath) throw new Error('invalid file path for github upload.');
+    var branch = (cfg.branch || 'main').trim() || 'main';
+    var apiBase = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner.trim()) + '/' + encodeURIComponent(cfg.repo.trim()) + '/contents/' + filePath;
+    var headers = {
+      Authorization: 'Bearer ' + cfg.token.trim(),
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    var maxAttempts = 3;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      var sha = null;
+      // Always bypass browser/proxy cache so we never send a stale SHA (fixes 409 overwrite errors!)
+      var getUrl = apiBase + '?ref=' + encodeURIComponent(branch) + '&_t=' + Date.now() + '_' + attempt;
+      var getRes = await fetch(getUrl, { method: 'GET', headers: headers, cache: 'no-store' });
+      if (getRes.ok) {
+        var meta = await getRes.json();
+        sha = meta && meta.sha ? meta.sha : null;
+      } else if (getRes.status !== 404) {
+        throw new Error(ghErrorMessage(getRes.status, 'lookup'));
+      }
+
+      var body = {
+        message: commitMessage || ('Update ' + rawPath + ' via Master Studio'),
+        content: base64Content,
+        branch: branch
+      };
+      if (sha) body.sha = sha;
+
+      var putRes = await fetch(apiBase, {
+        method: 'PUT',
+        headers: headers,
+        cache: 'no-store',
+        body: JSON.stringify(body)
+      });
+
+      if (putRes.ok) {
+        var out = await putRes.json();
+        out._action = sha ? 'updated' : 'created';
+        return out;
+      }
+      // Retry cleanly on SHA mismatch / conflict (409 or 422) after fetching newest SHA
+      if ((putRes.status === 409 || putRes.status === 422) && attempt < maxAttempts) {
+        await new Promise(function (r) { setTimeout(r, 350 * attempt); });
+        continue;
+      }
+      throw new Error(ghErrorMessage(putRes.status, 'upload'));
+    }
+  }
+
+  async function publishToGitHub(data, commitMessage) {
+    var cfg = loadGitHubConfig();
+    var targetPath = (cfg.path || 'data.js').replace(/^\/+/, '');
+    var stamp = new Date().toISOString();
+    var payload = deepClone(data || loadData());
+    payload.schemaVersion = 2;
+    payload.publishedAt = stamp;
+    payload.updatedAt = stamp;
+    var source = '/* dockfolio studio — exported portfolio data */\nwindow.DEFAULT_PORTFOLIO_DATA = ' + JSON.stringify(payload, null, 2) + ';\n';
+    var res = await uploadFileToGitHub(cfg, targetPath, utf8ToBase64(source), commitMessage || 'Update portfolio via Master Studio');
+    // Keep local browser cache aligned with what was just committed so reloads never show stale state
+    try {
+      window.DEFAULT_PORTFOLIO_DATA = deepClone(payload);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {}
+    return res;
+  }
+
+  function getRepoBaseDir(cfg) {
+    var p = String((cfg && cfg.path) || 'data.js').replace(/\\/g, '/').replace(/^\/+/, '');
+    var idx = p.lastIndexOf('/');
+    return idx === -1 ? '' : p.slice(0, idx).replace(/^\/+|\/+$/g, '');
+  }
+
+  function buildUserContentJsSource(data) {
+    var src = data || loadData();
+    var vault = {
+      schemaVersion: 1,
+      vaultUpdatedAt: new Date().toISOString(),
+      projects: Array.isArray(src.projects) ? deepClone(src.projects) : [],
+      templates: Array.isArray(src.templates) ? deepClone(src.templates) : [],
+      aboutOverride: null,
+      contactOverride: null
+    };
+    return (
+      '/* dockfolio studio — separate user content vault (portfolio-content/projects.js) */\n' +
+      '/* Keep portfolio-content/ untouched when updating site code files! */\n' +
+      'window.USER_PORTFOLIO_CONTENT = ' + JSON.stringify(vault, null, 2) + ';\n'
+    );
+  }
+
+  async function downloadProjectsVaultJs(data) {
+    var source = buildUserContentJsSource(data);
+    if (window.showSaveFilePicker) {
+      try {
+        var handle = await window.showSaveFilePicker({ suggestedName: 'projects.js', types: [{ description: 'JavaScript File', accept: { 'text/javascript': ['.js'] } }] });
+        var writable = await handle.createWritable();
+        await writable.write(source);
+        await writable.close();
+        showToast('projects.js saved into vault ✓');
+        return;
+      } catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    triggerDownload(source, 'projects.js', 'text/javascript;charset=utf-8');
+    showToast('downloaded projects.js — place inside portfolio-content/ ✓');
+  }
+
+  async function publishProjectsVaultToGitHub(data, commitMessage) {
+    var cfg = loadGitHubConfig();
+    var baseDir = getRepoBaseDir(cfg);
+    var vaultPath = (baseDir ? baseDir + '/' : '') + 'portfolio-content/projects.js';
+    var stamp = new Date().toISOString();
+    var src = deepClone(data || loadData());
+    src.vaultUpdatedAt = stamp;
+    var vaultObj = {
+      schemaVersion: 1,
+      vaultUpdatedAt: stamp,
+      projects: Array.isArray(src.projects) ? deepClone(src.projects) : [],
+      templates: Array.isArray(src.templates) ? deepClone(src.templates) : [],
+      aboutOverride: null,
+      contactOverride: null
+    };
+    var source =
+      '/* dockfolio studio — separate user content vault (portfolio-content/projects.js) */\n' +
+      '/* Keep portfolio-content/ untouched when updating site code files! */\n' +
+      'window.USER_PORTFOLIO_CONTENT = ' + JSON.stringify(vaultObj, null, 2) + ';\n';
+    var res = await uploadFileToGitHub(cfg, vaultPath, utf8ToBase64(source), commitMessage || 'Rewrite portfolio-content/projects.js via Master Studio');
+    try {
+      window.USER_PORTFOLIO_CONTENT = deepClone(vaultObj);
+      src.updatedAt = stamp;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(src));
+    } catch (e) {}
+    return res;
+  }
+
+  function extractAssignedJson(text, marker) {
+    var idx = text.indexOf(marker);
+    if (idx === -1) return null;
+    var eqIdx = text.indexOf('=', idx);
+    if (eqIdx === -1) return null;
+    var startBrace = text.indexOf('{', eqIdx);
+    var endBrace = text.lastIndexOf('}');
+    if (startBrace === -1 || endBrace <= startBrace) return null;
+    return JSON.parse(text.slice(startBrace, endBrace + 1));
+  }
+
+  /* ---------- Live Data + Vault Freshness Sync (Defeats GitHub Pages 10-min CDN cache!) ---------- */
+  async function syncLiveDataFreshness(force) {
+    if (!location || (location.protocol !== 'http:' && location.protocol !== 'https:')) return false;
+    if (!force && isUnlocked() && isLiveEditOn()) return false;
+    try {
+      var tsNow = Date.now();
+      var baseRes = await fetch('data.js?t=' + tsNow, { cache: 'no-store' });
+      var remoteData = baseRes.ok ? extractAssignedJson(await baseRes.text(), 'window.DEFAULT_PORTFOLIO_DATA') : null;
+      var vaultRes = await fetch('portfolio-content/projects.js?t=' + tsNow, { cache: 'no-store' }).catch(function () { return null; });
+      var remoteVault = (vaultRes && vaultRes.ok) ? extractAssignedJson(await vaultRes.text(), 'window.USER_PORTFOLIO_CONTENT') : null;
+      if (!remoteData && !remoteVault) return false;
+      var remoteTs = Math.max(
+        Date.parse((remoteData && remoteData.publishedAt) || '') || 0,
+        Date.parse((remoteVault && remoteVault.vaultUpdatedAt) || '') || 0
+      );
+      var cur = loadData();
+      var localTs = Math.max(
+        Date.parse(cur.updatedAt || '') || 0,
+        Date.parse(cur.publishedAt || '') || 0,
+        Date.parse(cur.vaultUpdatedAt || '') || 0
+      );
+      if (force || (remoteTs > localTs)) {
+        if (remoteData) window.DEFAULT_PORTFOLIO_DATA = remoteData;
+        if (remoteVault) window.USER_PORTFOLIO_CONTENT = remoteVault;
+        var merged = ensureTheme(mergeUserContentVault(window.DEFAULT_PORTFOLIO_DATA || {}, window.USER_PORTFOLIO_CONTENT || null));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch (e) {}
+        if (currentPage() !== 'admin') rerenderCurrentPage();
+        else applyTheme(merged);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
   }
 
   /* ---------- Auth Layer ---------- */
@@ -839,7 +1051,6 @@
       headerHost.innerHTML =
         '<header class="menubar">' +
         '  <div class="menubar-left">' +
-        '    <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Menu">menu</button>' +
         '    <a href="index.html" class="menubar-brand menubar-brand-wrap">' + brandInner + '</a>' +
         '    <nav class="menubar-nav" aria-label="Primary">' +
         '      <a href="index.html" class="' + (page === 'home' ? 'active' : '') + '">home</a>' +
@@ -853,6 +1064,7 @@
         '  <div class="menubar-right">' +
         '    <span class="status-pill"><span class="status-dot ' + (site.availabilityOnline ? '' : 'offline') + '"></span><span data-edit="site.availabilityText">' + escapeHtml(site.availabilityText) + '</span></span>' +
         '    <a class="say-hi-link" href="contact.html">say hi</a>' +
+        '    <button type="button" class="mobile-menu-btn" id="mobile-menu-toggle" aria-label="Menu">menu</button>' +
         '  </div>' +
         '</header>' +
         '<div class="mobile-drawer" id="mobile-drawer">' +
@@ -1969,8 +2181,6 @@
       try {
         var latest = loadData();
         await publishToGitHub(latest, 'Publish updates from Master Dock');
-        latest.publishedAt = new Date().toISOString();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(latest));
         showToast('published to github — all devices update in ~30s ✓');
       } catch (err) { showToast(err.message); }
       finally { renderMasterDock(); }
@@ -2761,7 +2971,8 @@
 
     var workLayout = (data.site.theme && data.site.theme.workLayout) || 'stack';
     var worksMarkup = renderWorksCollectionHtml(data.projects || [], data.projects || [], workLayout);
-    var heroBadgeText = escapeHtml(s.role || 'video editor & graphic designer · 2026');
+    var heroBadgeText = escapeHtml(s.role || 'visual designer');
+    var heroSubRoleText = escapeHtml(s.subRole || 'Video Editor & Graphic Designer');
     var heroTitleText = stripHtmlToText(s.brand || 'HIMAL OAD');
     var heroSubHtml = /<(b|i|u|span|font|strong|em|mark)\b/i.test(String(s.heroSubtitle || '')) ? sanitizeRichHtml(s.heroSubtitle) : escapeHtml(s.heroSubtitle);
     var waveBars = '';
@@ -2772,6 +2983,7 @@
     root.innerHTML =
       '<section class="hero-canvas editor-hero" id="top" data-lut="default">' +
       '  <div class="nle-scan-beam" id="nle-scan-beam" aria-hidden="true"></div>' +
+      '  <div class="ed-cursor-glow" id="ed-cursor-glow" aria-hidden="true"></div>' +
       '  <span class="vf-corner vf-tl"></span><span class="vf-corner vf-tr"></span><span class="vf-corner vf-bl"></span><span class="vf-corner vf-br"></span>' +
       '  <div class="vf-rec-bar"><span><span class="vf-rec-dot"></span>Pr · PROGRAM MONITOR · 24 FPS</span><span id="vf-live-res">1920×1080 · LUT: STANDARD</span></div>' +
       '  <div class="ed-3d-layer ed-layer-tools" data-px="1.2" aria-hidden="true">' +
@@ -2787,7 +2999,8 @@
       '  <div class="ed-3d-layer ed-layer-kf" data-px="0.9" aria-hidden="true"><span class="ed-kf-diamond"></span><span>KEYFRAME · EASE</span></div>' +
       '  <div class="editor-center" id="hero-center-box">' +
       (!hidden.role ? '    <div class="hero-piece" data-hpiece="role"' + pieceStyle('role') + '>' + pieceBar('role', 'badge') + '<span class="cinema-role-pill"><span class="pulse-dot"></span><span data-edit="site.role">' + heroBadgeText + '</span></span></div>' : '') +
-      (!hidden.title ? '    <div class="hero-piece" data-hpiece="title"' + pieceStyle('title') + '>' + pieceBar('title', 'title') + '<div class="editor-title-box"><span class="ed-dim-tag">COMP · HIMAL_2026</span><span class="eh tl"></span><span class="eh tr"></span><span class="eh bl"></span><span class="eh br"></span><h1 class="editor-hero-title" data-edit="site.brand">' + escapeHtml(heroTitleText) + '</h1></div></div>' : '') +
+      (!hidden.title ? '    <div class="hero-piece" data-hpiece="title"' + pieceStyle('title') + '>' + pieceBar('title', 'title') + '<div class="editor-title-box ed-box-host"><span class="ed-transform-frame" aria-hidden="true"><span class="eh tl"></span><span class="eh tr"></span><span class="eh bl"></span><span class="eh br"></span><span class="ed-mouse-cursor"><svg viewBox="0 0 24 24" fill="#f6f5f1" stroke="#0f2138" stroke-width="1.6" stroke-linejoin="round"><path d="M5 3l14 9.5-6.2 1.2L9.5 20 5 3Z"/></svg><i class="ed-click-ring"></i></span></span><h1 class="editor-hero-title" data-edit="site.brand">' + escapeHtml(heroTitleText) + '</h1></div></div>' : '') +
+      '    <div class="editor-subrole" data-edit="site.subRole">' + heroSubRoleText + '</div>' +
       (!hidden.subtitle ? '    <div class="hero-piece" data-hpiece="subtitle"' + pieceStyle('subtitle') + '>' + pieceBar('subtitle', 'text') + '<p class="editor-hero-sub" data-edit="site.heroSubtitle">' + heroSubHtml + '</p></div>' : '') +
       '    <div class="editor-hero-actions">' +
       '      <a class="editor-cta-primary" href="#showreel">▶ watch showreel</a>' +
@@ -2799,7 +3012,10 @@
       '      <div class="nle-transport">' +
       '        <button type="button" class="nle-play-btn" id="nle-play-btn">❚❚ PAUSE</button>' +
       '        <span class="nle-timecode" id="nle-timecode">00:00:04:12</span>' +
-      '        <span style="opacity:0.65;font-size:10.5px;">drag timeline to scrub</span>' +
+      '        <div class="nle-audio-bar">' +
+      '          <button type="button" class="nle-audio-pill" id="nle-audio-pill" title="Play / pause background music">♪ music</button>' +
+      '          <button type="button" class="nle-song-upload" id="nle-next-song" title="Next song in playlist" hidden>⏭</button>' +
+      '        </div>' +
       '      </div>' +
       '      <div class="nle-lut-group">' +
       '        <button type="button" class="nle-lut-btn active" data-lut-btn="default">Standard</button>' +
@@ -2814,8 +3030,8 @@
       '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">FX <em>👁</em></span><div class="nle-track-lane"><span class="nle-clip fx" style="width:28%;margin-left:18%;">Lumetri · Amber LUT</span><span class="nle-clip fx" style="width:26%;margin-left:12%;">AI Enhance · Runway</span></div></div>' +
       '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">V2 <em>👁</em></span><div class="nle-track-lane"><span class="nle-clip v2" style="width:32%;margin-left:6%;">Title · HIMAL OAD</span><span class="nle-clip v2" style="width:30%;margin-left:14%;">Motion Logo · Ae</span></div></div>' +
       '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">V1 <em>👁</em></span><div class="nle-track-lane"><span class="nle-clip v1" style="width:42%;">Commercial_Edit_01.mp4</span><span class="nle-clip v1" style="width:55%;">Brand_Showcase_4K.mp4</span></div></div>' +
-      '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">A1 <button type="button" class="nle-audio-pill" id="nle-audio-pill" title="Play / pause track on A1">♪</button></span><div class="nle-track-lane" style="display:flex;align-items:center;gap:6px;"><div class="nle-wave-bars" id="nle-wave-bars" style="flex:1;">' + waveBars + '</div><button type="button" class="nle-song-upload" id="nle-next-song" title="Next song in playlist" hidden>⏭</button><button type="button" class="nle-song-upload" id="nle-song-pick" title="Add one or multiple MP3/WAV songs to A1 playlist">+ songs</button><input type="file" id="nle-song-file" accept="audio/*" multiple hidden /></div></div>' +
-      '      <audio id="nle-intro-audio" preload="none" loop></audio>' +
+      '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">A1 <em>♪</em></span><div class="nle-track-lane"><div class="nle-wave-bars" id="nle-wave-bars">' + waveBars + '</div></div></div>' +
+      '      <audio id="nle-intro-audio" preload="auto"></audio>' +
       '    </div>' +
       '  </div>' +
       '</section>' +
@@ -2854,9 +3070,18 @@
     var songPickBtn = scope.querySelector('#nle-song-pick');
     var nextSongBtn = scope.querySelector('#nle-next-song');
     var songFileIn = scope.querySelector('#nle-song-file');
-    var audioWanted = true, userPaused = false, fadeTimer = null, synthCtx = null, synthGain = null, synthLoop = null;
+    var musicCfg = (loadData().site && loadData().site.music) || {};
+    var audioWanted = musicCfg.autoplay !== false, userPaused = !audioWanted, fadeTimer = null, synthCtx = null, synthGain = null, synthLoop = null;
     var hasCustomTrack = false;
     var playlist = [], trackIdx = 0;
+
+    function updateAudioUi(isPlaying, blocked) {
+      if (!audioBtn) return;
+      audioBtn.classList.toggle('playing', !!isPlaying);
+      audioBtn.classList.toggle('needs-tap', !!blocked && !isPlaying);
+      audioBtn.textContent = isPlaying ? '❚❚ music' : (blocked ? '♪ tap sound' : '♪ music');
+      audioBtn.title = isPlaying ? 'Pause music' : (blocked ? 'Browser blocked autoplay — tap anywhere to start music!' : 'Play music');
+    }
 
     function loadTrackAt(idx, autoStart) {
       if (!playlist.length || !audioEl) return;
@@ -2864,18 +3089,56 @@
       var item = playlist[trackIdx];
       hasCustomTrack = true;
       stopSynthAmbient();
+      if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
       audioEl.src = item.url;
-      audioEl.load();
-      var shortName = item.name.replace(/\.[^.]+$/, '');
-      if (shortName.length > 12) shortName = shortName.slice(0, 12) + '…';
+      audioEl.volume = 0.85;
+      var shortName = (item.name || 'Track').replace(/\.[^.]+$/, '');
+      if (shortName.length > 11) shortName = shortName.slice(0, 11) + '…';
       if (songPickBtn) songPickBtn.textContent = (playlist.length > 1 ? (trackIdx + 1) + '/' + playlist.length + ' ' : '') + shortName + ' +';
       if (nextSongBtn) nextSongBtn.hidden = playlist.length < 2;
       if (autoStart) {
         audioWanted = true;
         userPaused = false;
         syncAudioPlayback(true);
-        showToast('Playing ' + (trackIdx + 1) + '/' + playlist.length + ': ' + item.name);
       }
+    }
+
+    function audioMimeFromName(name, fallback) {
+      var ext = String(name || '').toLowerCase().split('.').pop();
+      if (ext === 'mp3') return 'audio/mpeg';
+      if (ext === 'wav') return 'audio/wav';
+      if (ext === 'm4a' || ext === 'aac' || ext === 'mp4') return 'audio/mp4';
+      if (ext === 'ogg' || ext === 'opus') return 'audio/ogg';
+      if (ext === 'flac') return 'audio/flac';
+      return fallback || 'audio/mpeg';
+    }
+
+    function hydrateSavedPlaylist(autoStart) {
+      var siteMusic = (loadData().site && loadData().site.music) || {};
+      var hosted = Array.isArray(siteMusic.urls) ? siteMusic.urls : [];
+      loadMusicTracks().then(function (idbTracks) {
+        var combined = [];
+        idbTracks.forEach(function (t) {
+          if (!t) return;
+          var mime = audioMimeFromName(t.name, t.type);
+          if (t.data instanceof ArrayBuffer) {
+            combined.push({ id: t.id, name: t.name, url: URL.createObjectURL(new Blob([t.data], { type: mime })), local: true });
+          } else if (t.blob instanceof Blob) {
+            combined.push({ id: t.id, name: t.name, url: URL.createObjectURL(new Blob([t.blob], { type: mime })), local: true });
+          }
+        });
+        hosted.forEach(function (h) {
+          if (h && h.url) combined.push({ name: h.name || h.url.split('/').pop(), url: h.url, local: false });
+        });
+        playlist = combined;
+        if (playlist.length) {
+          loadTrackAt(0, autoStart && !userPaused && audioWanted);
+        } else if (autoStart && !userPaused && audioWanted) {
+          tryAutoplayNow();
+        }
+      }).catch(function () {
+        if (autoStart && !userPaused && audioWanted) tryAutoplayNow();
+      });
     }
 
     if (songPickBtn && songFileIn && audioEl) {
@@ -2883,16 +3146,36 @@
       songFileIn.addEventListener('change', function () {
         var files = songFileIn.files ? Array.prototype.slice.call(songFileIn.files) : [];
         if (!files.length) return;
-        var firstNewIdx = playlist.length;
-        files.forEach(function (f) {
-          playlist.push({ name: f.name, url: URL.createObjectURL(f) });
-        });
         songFileIn.value = '';
-        loadTrackAt(firstNewIdx, true);
+        addMusicFiles(files).then(function (saved) {
+          var firstNewIdx = playlist.length;
+          saved.forEach(function (t) {
+            playlist.push({ id: t.id, name: t.name, url: URL.createObjectURL(t.blob), local: true });
+          });
+          loadTrackAt(firstNewIdx, true);
+          showToast('Saved ' + saved.length + ' song(s) to playlist — also visible in Master Studio → music!');
+        }).catch(function () {
+          var firstNewIdx = playlist.length;
+          files.forEach(function (f) {
+            playlist.push({ name: f.name, url: URL.createObjectURL(f) });
+          });
+          loadTrackAt(firstNewIdx, true);
+        });
+      });
+      audioEl.addEventListener('error', function () {
+        if (playlist.length > 1) {
+          showToast('Skipped unreadable track — playing next song.');
+          loadTrackAt(trackIdx + 1, audioWanted && !userPaused);
+        } else {
+          hasCustomTrack = false;
+          showToast('Audio file could not play — try MP3 or WAV format.');
+        }
       });
       audioEl.addEventListener('ended', function () {
         if (playlist.length > 1 && audioWanted && !userPaused) {
           loadTrackAt(trackIdx + 1, true);
+        } else if (playlist.length === 1 && audioWanted && !userPaused) {
+          audioEl.currentTime = 0; audioEl.play().catch(function () {});
         }
       });
     }
@@ -2963,9 +3246,14 @@
           synthGain.gain.setTargetAtTime(0.65, synthCtx.currentTime, 0.08);
           playStep();
           synthLoop = setInterval(playStep, 420);
+          updateAudioUi(true);
+          cleanupUnlock();
         }
         if (synthCtx.state === 'suspended') {
-          synthCtx.resume().then(beginLoop).catch(function () {});
+          updateAudioUi(false, true);
+          synthCtx.resume().then(function () {
+            if (!userPaused && audioWanted && playing && !heroOut) beginLoop();
+          }).catch(function () { updateAudioUi(false, true); });
         } else {
           beginLoop();
         }
@@ -2979,19 +3267,31 @@
       }
     }
 
+    function hardStopAudio() {
+      if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+      if (synthLoop) { clearInterval(synthLoop); synthLoop = null; }
+      if (synthCtx && synthGain) {
+        try { synthGain.gain.cancelScheduledValues(synthCtx.currentTime); synthGain.gain.setTargetAtTime(0.0001, synthCtx.currentTime, 0.05); } catch (e) {}
+      }
+      if (audioEl && !audioEl.paused) {
+        try { audioEl.pause(); } catch (e) {}
+      }
+      updateAudioUi(false);
+    }
+
     function fadeAudioTo(targetVol, pauseOnZero) {
       if (synthGain && synthCtx && !hasCustomTrack) {
-        try { synthGain.gain.setTargetAtTime(targetVol > 0 ? 0.65 : 0.0001, synthCtx.currentTime, 0.16); } catch (e) {}
+        try { synthGain.gain.setTargetAtTime(targetVol > 0 ? 0.65 : 0.0001, synthCtx.currentTime, 0.08); } catch (e) {}
         if (pauseOnZero && targetVol <= 0.01) {
           stopSynthAmbient();
-          if (audioBtn) { audioBtn.classList.remove('playing'); audioBtn.textContent = '♪'; }
+          updateAudioUi(false);
         }
         return;
       }
       if (!audioEl) return;
       if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
       var start = audioEl.volume;
-      var steps = 12, i = 0;
+      var steps = 6, i = 0;
       fadeTimer = setInterval(function () {
         i++;
         var t = i / steps;
@@ -3000,34 +3300,35 @@
           clearInterval(fadeTimer); fadeTimer = null;
           if (pauseOnZero && targetVol <= 0.01 && !audioEl.paused) {
             audioEl.pause();
-            if (audioBtn) { audioBtn.classList.remove('playing'); audioBtn.textContent = '♪'; }
+            updateAudioUi(false);
           }
         }
-      }, 45);
+      }, 30);
     }
     function syncAudioPlayback(shouldPlay) {
       if (!audioWanted) return;
       if (shouldPlay) {
         if (hasCustomTrack) {
-          audioEl.volume = 0;
+          if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
+          audioEl.volume = 0.85;
           var pr = audioEl.play();
           if (pr && typeof pr.then === 'function') {
             pr.then(function () {
-              if (audioBtn) { audioBtn.classList.add('playing'); audioBtn.textContent = '❚❚'; }
-              fadeAudioTo(0.85, false);
+              audioEl.volume = 0.85;
+              updateAudioUi(true);
+              cleanupUnlock();
             }).catch(function () {
-              startSynthAmbient();
-              if (audioBtn) { audioBtn.classList.add('playing'); audioBtn.textContent = '❚❚'; }
+              updateAudioUi(false, true);
             });
+          } else {
+            updateAudioUi(true);
           }
         } else {
-          // Play built-in Studio Ambient synth cleanly immediately (or user's uploaded MP3 via "↑ song"!)
           if (startSynthAmbient()) {
-            if (audioBtn) { audioBtn.classList.add('playing'); audioBtn.textContent = '❚❚'; }
-            showToast('Playing Studio Ambient on A1 — click "↑ song" to choose your own MP3!');
+            updateAudioUi(!!(synthCtx && synthCtx.state === 'running'));
           } else {
             audioWanted = false;
-            if (audioBtn) { audioBtn.classList.remove('playing'); audioBtn.textContent = '♪'; }
+            updateAudioUi(false);
           }
         }
       } else {
@@ -3041,12 +3342,10 @@
           audioWanted = false;
           userPaused = true;
           fadeAudioTo(0, true);
-          audioBtn.title = 'Play track on A1';
           return;
         }
         audioWanted = true;
         userPaused = false;
-        audioBtn.title = 'Pause track on A1';
         syncAudioPlayback(true);
       });
     }
@@ -3080,6 +3379,29 @@
     }, 65);
     renderPos();
 
+    // Subtle mouse-tracking studio spotlight glow + smooth 3D layer parallax on desktop hero (v63)
+    var glowEl = hero.querySelector('#ed-cursor-glow');
+    var pxLayers = hero.querySelectorAll('.ed-3d-layer[data-px]');
+    if (window.matchMedia && window.matchMedia('(pointer: fine)').matches) {
+      hero.addEventListener('pointermove', function (e) {
+        var r = hero.getBoundingClientRect();
+        var mx = e.clientX - r.left, my = e.clientY - r.top;
+        if (glowEl) {
+          glowEl.style.opacity = '1';
+          glowEl.style.transform = 'translate(' + (mx - 190).toFixed(0) + 'px,' + (my - 190).toFixed(0) + 'px)';
+        }
+        var nx = (mx / Math.max(1, r.width)) - 0.5;
+        var ny = (my / Math.max(1, r.height)) - 0.5;
+        pxLayers.forEach(function (el) {
+          var depth = Number(el.getAttribute('data-px')) || 0.8;
+          el.style.transform = 'translate3d(' + (-nx * 18 * depth).toFixed(1) + 'px,' + (-ny * 14 * depth).toFixed(1) + 'px,0)';
+        });
+      });
+      hero.addEventListener('pointerleave', function () {
+        if (glowEl) glowEl.style.opacity = '0';
+        pxLayers.forEach(function (el) { el.style.transform = ''; });
+      });
+    }
     if (playBtn) playBtn.onclick = function () {
       playing = !playing;
       playBtn.textContent = playing ? '❚❚ PAUSE' : '▶ PLAY';
@@ -3093,53 +3415,36 @@
       if (hasCustomTrack) {
         syncAudioPlayback(true);
       } else if (startSynthAmbient() && synthCtx) {
-        if (synthCtx.state === 'running' && audioBtn) {
-          audioBtn.classList.add('playing');
-          audioBtn.textContent = '❚❚';
-          audioBtn.title = 'Pause track on A1';
-        } else if (audioBtn) {
-          // Waiting for first click/tap/keypress to unlock audio per browser policy
-          audioBtn.classList.remove('playing');
-          audioBtn.textContent = '♪';
-          audioBtn.title = 'Click anywhere or tap ♪ to start music';
-        }
+        updateAudioUi(synthCtx.state === 'running');
       }
     }
     function unlockOnFirstGesture(e) {
-      if (e && e.target && e.target.closest && (e.target.closest('#nle-audio-pill') || e.target.closest('#nle-play-btn') || e.target.closest('#nle-song-pick'))) return;
+      if (e && e.target && e.target.closest && (e.target.closest('#nle-audio-pill') || e.target.closest('#nle-play-btn') || e.target.closest('#nle-song-pick') || e.target.closest('#nle-next-song'))) return;
       if (userPaused || !audioWanted || !playing || heroOut) return;
-      if (synthCtx && synthCtx.state === 'running' && synthLoop) {
-        cleanupUnlock();
-        return;
-      }
       if (hasCustomTrack) {
-        syncAudioPlayback(true);
-        cleanupUnlock();
-      } else if (startSynthAmbient()) {
-        if (audioBtn) {
-          audioBtn.classList.add('playing');
-          audioBtn.textContent = '❚❚';
-          audioBtn.title = 'Pause track on A1';
-        }
-        cleanupUnlock();
+        if (audioEl.paused) syncAudioPlayback(true);
+        else cleanupUnlock();
+      } else {
+        if (synthCtx && synthCtx.state === 'running' && synthLoop) { cleanupUnlock(); return; }
+        startSynthAmbient();
       }
     }
     function cleanupUnlock() {
-      ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+      ['pointerdown', 'click', 'keydown', 'touchstart', 'touchend'].forEach(function (ev) {
         document.removeEventListener(ev, unlockOnFirstGesture, true);
       });
     }
-    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+    ['pointerdown', 'click', 'keydown', 'touchstart', 'touchend'].forEach(function (ev) {
       document.addEventListener(ev, unlockOnFirstGesture, { capture: true, passive: true });
     });
-    setTimeout(tryAutoplayNow, 250);
+    hydrateSavedPlaylist(true);
 
-    // Smoothly fade out A1 music whenever user scrolls off the home hero!
+    // Stop music crisply whenever user scrolls past the hero/timeline, switches tabs, or leaves page!
     var heroOut = false;
     window.addEventListener('scroll', function () {
       if (!document.body.contains(hero)) return;
       var rect = hero.getBoundingClientRect();
-      var offHero = rect.bottom < 140;
+      var offHero = rect.bottom < 220;
       if (offHero !== heroOut) {
         heroOut = offHero;
         if (offHero) {
@@ -3153,6 +3458,12 @@
         }
       }
     }, { passive: true });
+    document.addEventListener('visibilitychange', function () {
+      if (document.hidden) hardStopAudio();
+      else if (!heroOut && playing && audioWanted && !userPaused) syncAudioPlayback(true);
+    });
+    window.addEventListener('pagehide', hardStopAudio);
+    window.addEventListener('beforeunload', hardStopAudio);
 
     function scrubAt(clientX) {
       var r = tracks.getBoundingClientRect();
@@ -3823,7 +4134,7 @@
       '    </div>' +
       '  </div>' +
       '  <section class="about-open-section">' +
-      '    <div class="about-open-head"><h2>Work Experience</h2><small>2+ years · roles &amp; freelancing</small></div>' +
+      '    <div class="about-open-head"><h2>Work Experience</h2><small>1.5 years · roles &amp; freelancing</small></div>' +
            expRows +
       '    <div class="edit-add-row" style="max-width:960px;"><button type="button" class="add-pill" data-quick="add-exp">+ add experience</button></div>' +
       '  </section>' +
@@ -4124,13 +4435,13 @@
 
     var tourStops = {
       home: [
-        { x: 6, prop: 'cam', title: 'Action! I’m mini-Himal', sub: 'Check out my Premiere Pro timeline!' },
+        { x: 6, prop: 'cam', title: 'Action! I’m Himal', sub: 'Check out my Premiere Pro timeline!' },
         { x: 18, prop: 'wave', title: 'Welcome to my portfolio!', sub: 'Scroll down to watch my Showreel.' },
         { x: 58, prop: 'laptop', title: 'Try clicking the LUTs!', sub: 'Standard · Amber · Noir · Cyber live!' },
-        { x: 84, prop: 'cam', title: '2+ yrs crafting motion', sub: 'Hit About or Works to explore!' }
+        { x: 84, prop: 'cam', title: '1.5 yrs crafting motion', sub: 'Hit About or Works to explore!' }
       ],
       about: [
-        { x: 78, prop: 'laptop', title: 'Hey! Here’s my story', sub: '2+ yrs editing, design & AI workflows.' },
+        { x: 78, prop: 'laptop', title: 'Hey! Here’s my story', sub: '1.5 yrs editing, design & AI workflows.' },
         { x: 22, prop: 'laptop', title: 'Love the 3D dock?', sub: 'Hover Ae, Pr, Ai, Ps, Id & Ca!' },
         { x: 70, prop: 'wave', title: 'Click any skill pill!', sub: 'It filters my matching works live.' },
         { x: 14, prop: 'laptop', title: 'मराठी · हिंदी · नेपाली · EN', sub: 'Scroll down to see all my credentials.' }
@@ -4169,15 +4480,15 @@
     wrap.id = 'himal-buddy';
     wrap.className = 'himal-buddy buddy-walker';
     wrap.style.left = currentX + '%';
-    wrap.setAttribute('aria-label', 'Mini Himal living tour guide');
+    wrap.setAttribute('aria-label', 'Himal living tour guide');
     wrap.innerHTML =
       '<div class="hb-bubble" id="hb-bubble">' +
         '<button type="button" class="hb-close" id="hb-close" title="Hide guide" aria-label="Hide guide">×</button>' +
         '<strong id="hb-title">' + escapeHtml(stops[0].title) + '</strong>' +
         '<span id="hb-sub">' + escapeHtml(stops[0].sub) + '</span>' +
       '</div>' +
-      '<button type="button" class="hb-fig" id="hb-fig" title="Click mini-Himal!">' +
-        '<img id="hb-img" src="' + (propImgMap[stops[0].prop] || propImgMap.wave) + '" alt="Mini Himal 3D character" />' +
+      '<button type="button" class="hb-fig" id="hb-fig" title="Click Himal!">' +
+        '<img id="hb-img" src="' + (propImgMap[stops[0].prop] || propImgMap.wave) + '" alt="Himal 3D character" />' +
         '<i class="hb-shadow" aria-hidden="true"></i>' +
       '</button>';
     document.body.appendChild(wrap);
@@ -4289,11 +4600,75 @@
     }
   });
 
-  document.addEventListener('DOMContentLoaded', rerenderCurrentPage);
+  document.addEventListener('DOMContentLoaded', function () {
+    rerenderCurrentPage();
+    setTimeout(function () { syncLiveDataFreshness(false); }, 600);
+  });
+
+  /* Persistent IndexedDB Music Store (shared between Home & Master Studio!) */
+  var MUSIC_DB = 'dockfolio_music_v1', MUSIC_STORE = 'tracks';
+  function openMusicDb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+      var req = indexedDB.open(MUSIC_DB, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(MUSIC_STORE)) db.createObjectStore(MUSIC_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function loadMusicTracks() {
+    return openMusicDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(MUSIC_STORE, 'readonly');
+        var req = tx.objectStore(MUSIC_STORE).getAll();
+        req.onsuccess = function () { resolve(req.result || []); };
+        req.onerror = function () { reject(req.error); };
+      });
+    });
+  }
+  function addMusicFiles(fileList) {
+    var arr = Array.prototype.slice.call(fileList || []);
+    return Promise.all(arr.map(function (f) {
+      return f.arrayBuffer().then(function (buf) {
+        var ext = String(f.name || '').toLowerCase().split('.').pop();
+        var mime = f.type || (ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : 'audio/mpeg');
+        return { name: f.name, type: mime, size: f.size || buf.byteLength, data: buf, blob: new Blob([buf], { type: mime }) };
+      });
+    })).then(function (items) {
+      return openMusicDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(MUSIC_STORE, 'readwrite');
+          var st = tx.objectStore(MUSIC_STORE);
+          var saved = [];
+          items.forEach(function (it, i) {
+            var rec = { id: 'trk_' + Date.now() + '_' + i + '_' + Math.floor(Math.random() * 9999), name: it.name, type: it.type, size: it.size, data: it.data };
+            st.put(rec);
+            saved.push({ id: rec.id, name: rec.name, type: rec.type, size: rec.size, blob: it.blob });
+          });
+          tx.oncomplete = function () { resolve(saved); };
+          tx.onerror = function () { reject(tx.error); };
+        });
+      });
+    });
+  }
+  function removeMusicTrack(id) {
+    return openMusicDb().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var tx = db.transaction(MUSIC_STORE, 'readwrite');
+        tx.objectStore(MUSIC_STORE).delete(id);
+        tx.oncomplete = function () { resolve(true); };
+        tx.onerror = function () { reject(tx.error); };
+      });
+    });
+  }
 
   /* Expose tiny API for admin.html */
   window.DockfolioStudio = {
     loadData: loadData, saveData: saveData, resetData: resetData, applyTheme: applyTheme,
+    loadMusicTracks: loadMusicTracks, addMusicFiles: addMusicFiles, removeMusicTrack: removeMusicTrack,
     performUndo: performUndo, performRedo: performRedo,
     getUndoCount: function () { return readStack(UNDO_KEY).length; },
     getRedoCount: function () { return readStack(REDO_KEY).length; },
@@ -4302,6 +4677,12 @@
     downloadDataJs: downloadDataJs, downloadJsonBackup: downloadJsonBackup,
     loadGitHubConfig: loadGitHubConfig, saveGitHubConfig: saveGitHubConfig,
     clearGitHubConfig: clearGitHubConfig, publishToGitHub: publishToGitHub,
+    uploadFileToGitHub: uploadFileToGitHub, syncLiveDataFreshness: syncLiveDataFreshness,
+    arrayBufferToBase64: arrayBufferToBase64, getRepoBaseDir: getRepoBaseDir,
+    buildUserContentJsSource: buildUserContentJsSource,
+    downloadProjectsVaultJs: downloadProjectsVaultJs,
+    publishProjectsVaultToGitHub: publishProjectsVaultToGitHub,
+    triggerDownload: triggerDownload,
     pickAndCompressImage: pickAndCompressImage, showToast: showToast,
     renderChrome: renderChrome, escapeHtml: escapeHtml, slugify: slugify,
     duplicateInArray: duplicateInArray, moveInArray: moveInArray,

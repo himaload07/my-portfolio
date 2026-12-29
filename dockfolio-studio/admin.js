@@ -51,6 +51,7 @@
       tabBtn('contents', '☰ contents (' + ((data.contents && data.contents.items) || []).length + ')') +
       tabBtn('projects', '▣ works (' + (data.projects || []).length + ')') +
       tabBtn('contact', '✉ cta & contact (' + msgCount + ')') +
+      tabBtn('music', '♪ music & audio') +
       tabBtn('security', '⇄ security & github') +
       '      </aside>' +
       '      <section class="admin-content" id="admin-tab-body"></section>' +
@@ -88,6 +89,7 @@
     else if (activeTab === 'contents') renderContentsTab(body, data);
     else if (activeTab === 'projects') renderProjectsTab(body, data);
     else if (activeTab === 'contact') renderContactTab(body, data);
+    else if (activeTab === 'music') renderMusicTab(body, data);
     else if (activeTab === 'security') renderSecurityGitHubTab(body, data);
   }
 
@@ -476,6 +478,9 @@
           '  <div style="margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
           '    <button type="button" class="pill-btn primary small" data-action="save" data-idx="' + i + '">save work</button>' +
           '    <button type="button" class="pill-btn secondary small" data-action="add-gallery" data-idx="' + i + '">+ add gallery image</button>' +
+          '    <button type="button" class="pill-btn secondary small" data-action="gh-photo" data-idx="' + i + '" title="Upload photo directly to portfolio-content/photos/ on GitHub">↑ photo → photos/</button>' +
+          '    <button type="button" class="pill-btn secondary small" data-action="gh-video" data-idx="' + i + '" title="Upload video directly to portfolio-content/videos/ on GitHub">↑ video → videos/</button>' +
+          '    <button type="button" class="pill-btn secondary small" data-action="save-tpl" data-idx="' + i + '" title="Save as reusable template in portfolio-content/templates/">☆ save as template</button>' +
           '    <span style="font-size:12px;color:var(--muted);">' + ((p.gallery || []).length) + ' gallery image(s)</span>' +
           '  </div>' +
           '</div>'
@@ -483,12 +488,80 @@
       })
       .join('');
 
+    var templates = Array.isArray(data.templates) ? data.templates : [];
+    var ghInfo = DS.loadGitHubConfig();
+    var ghOk = Boolean(ghInfo.owner && ghInfo.repo && ghInfo.token);
+    var tplOptions = templates.map(function (t, ti) {
+      return '<option value="' + ti + '">' + esc(t.name || ('Template ' + (ti + 1))) + '</option>';
+    }).join('');
+
     body.innerHTML =
-      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">' +
-      '  <div style="font-size:14px;color:var(--muted);">add, reorder, edit case studies, or upload images from your device.</div>' +
+      '<div class="notice-box" style="margin-bottom:14px;">' +
+      '  <strong>safe content vault (<code>portfolio-content/</code>):</strong> ' +
+      '  your projects, saved templates, photos (<code>portfolio-content/photos/</code>), and videos (<code>portfolio-content/videos/</code>) live separately from website code files — so updating <code>index.html</code>, <code>app.js</code>, or <code>styles.css</code> never deletes your work.' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:10px;align-items:center;">' +
+      '    <button type="button" class="pill-btn secondary small" id="vault-save-js">↓ save projects.js</button>' +
+      (ghOk ? '<button type="button" class="pill-btn primary small" id="vault-rewrite-gh">↑ rewrite projects.js on github</button>' : '') +
+      (templates.length
+        ? '<select id="vault-tpl-select" style="padding:6px 10px;border:1px solid var(--line-strong);border-radius:999px;background:#fff;font-size:12.5px;">' + tplOptions + '</select>' +
+          '<button type="button" class="pill-btn secondary small" id="vault-use-tpl">+ new from template</button>'
+        : '') +
+      '  </div>' +
+      '</div>' +
+      '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:8px;">' +
+      '  <div style="font-size:14px;color:var(--muted);">add, reorder, edit case studies, or upload photos/videos directly to <code>portfolio-content/</code>.</div>' +
       '  <button type="button" class="pill-btn primary small" id="add-proj-btn">+ new work</button>' +
       '</div>' +
       (cards || '<p style="color:var(--muted);">no works yet.</p>');
+
+    var vsBtn = document.getElementById('vault-save-js');
+    if (vsBtn) vsBtn.onclick = function () { DS.downloadProjectsVaultJs(DS.loadData()); };
+    var vghBtn = document.getElementById('vault-rewrite-gh');
+    if (vghBtn) {
+      vghBtn.onclick = async function () {
+        vghBtn.disabled = true;
+        vghBtn.textContent = 'rewriting...';
+        try {
+          await DS.publishProjectsVaultToGitHub(DS.loadData(), 'Rewrite portfolio-content/projects.js via Master Studio');
+          DS.showToast('portfolio-content/projects.js rewritten on github ✓');
+        } catch (err) {
+          DS.showToast(err.message);
+        } finally {
+          vghBtn.disabled = false;
+          vghBtn.textContent = '↑ rewrite projects.js on github';
+        }
+      };
+    }
+    var useTplBtn = document.getElementById('vault-use-tpl');
+    if (useTplBtn) {
+      useTplBtn.onclick = function () {
+        var sel = document.getElementById('vault-tpl-select');
+        var ti = Number(sel && sel.value || 0);
+        var latest = DS.loadData();
+        var tpl = (latest.templates || [])[ti];
+        if (!tpl) return;
+        var num = (latest.projects || []).length + 1;
+        latest.projects.unshift({
+          id: 'proj-' + Date.now(),
+          slug: DS.slugify((tpl.name || 'work') + '-' + num),
+          name: tpl.name || 'new work',
+          filename: DS.slugify(tpl.name || 'preview') + '-' + num + '.png',
+          tagline: tpl.tagline || 'a crisp project headline goes here',
+          summary: tpl.summary || 'write a short two-line summary of what you created.',
+          tags: Array.isArray(tpl.tags) ? tpl.tags.slice() : ['design'],
+          year: String(new Date().getFullYear()),
+          client: tpl.client || 'personal project',
+          role: tpl.role || 'visual designer',
+          videoUrl: tpl.videoUrl || '',
+          cover: latest.projects[0] ? latest.projects[0].cover : '',
+          gallery: [],
+          story: Object.assign({ brief: '', made: '', outcome: '' }, tpl.story || {})
+        });
+        DS.saveData(latest);
+        DS.showToast('created new project from template ✓');
+        renderAdmin();
+      };
+    }
 
     document.getElementById('add-proj-btn').onclick = function () {
       var latest = DS.loadData();
@@ -561,6 +634,86 @@
             item.gallery.push(dataUrl);
             DS.saveData(latest); renderAdmin();
           });
+        } else if (action === 'gh-photo' || action === 'gh-video') {
+          var isVideo = action === 'gh-video';
+          var cfgM = DS.loadGitHubConfig();
+          if (!cfgM.owner || !cfgM.repo || !cfgM.token) {
+            DS.showToast('connect github first in security & github tab');
+            return;
+          }
+          var picker = document.createElement('input');
+          picker.type = 'file';
+          picker.accept = isVideo ? 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov' : 'image/*';
+          picker.onchange = async function () {
+            var file = picker.files && picker.files[0];
+            if (!file) return;
+            var safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, '-');
+            var subFolder = isVideo ? 'portfolio-content/videos' : 'portfolio-content/photos';
+            var baseDir = DS.getRepoBaseDir(cfgM);
+            var repoTarget = (baseDir ? baseDir + '/' : '') + subFolder + '/' + safeName;
+            var relRef = subFolder + '/' + safeName;
+            btn.disabled = true;
+            var oldTxt = btn.textContent;
+            btn.textContent = 'uploading...';
+            try {
+              var buf = await file.arrayBuffer();
+              var b64 = DS.arrayBufferToBase64(buf);
+              await DS.uploadFileToGitHub(cfgM, repoTarget, b64, 'Upload ' + subFolder + '/' + safeName + ' via Master Studio');
+              var fresh = DS.loadData();
+              var fItem = fresh.projects[idx];
+              if (fItem) {
+                if (isVideo) fItem.videoUrl = relRef;
+                else {
+                  if (!fItem.cover || String(fItem.cover).indexOf('data:image/svg+xml') === 0) fItem.cover = relRef;
+                  fItem.gallery = fItem.gallery || [];
+                  fItem.gallery.push(relRef);
+                }
+                fItem.filename = safeName;
+                DS.saveData(fresh);
+                await DS.publishProjectsVaultToGitHub(fresh, 'Link ' + relRef + ' in projects.js');
+              }
+              DS.showToast('uploaded & saved to ' + relRef + ' ✓');
+              renderAdmin();
+            } catch (err) {
+              DS.showToast(err.message);
+              btn.disabled = false;
+              btn.textContent = oldTxt;
+            }
+          };
+          picker.click();
+        } else if (action === 'save-tpl') {
+          var tplName = prompt('Template name (saved in portfolio-content/templates/):', item.name + ' Template');
+          if (!tplName) return;
+          var tplObj = {
+            id: 'tpl-' + Date.now(),
+            name: tplName.trim(),
+            tags: Array.isArray(item.tags) ? item.tags.slice() : [],
+            role: item.role || '',
+            client: item.client || '',
+            tagline: item.tagline || '',
+            summary: item.summary || '',
+            videoUrl: item.videoUrl || '',
+            story: Object.assign({ brief: '', made: '', outcome: '' }, item.story || {})
+          };
+          latest.templates = Array.isArray(latest.templates) ? latest.templates : [];
+          latest.templates.push(tplObj);
+          DS.saveData(latest);
+          var tplFile = DS.slugify(tplName) + '.json';
+          var cfgT = DS.loadGitHubConfig();
+          if (cfgT.owner && cfgT.repo && cfgT.token) {
+            var baseDirT = DS.getRepoBaseDir(cfgT);
+            var tplPath = (baseDirT ? baseDirT + '/' : '') + 'portfolio-content/templates/' + tplFile;
+            var tplJson = JSON.stringify(tplObj, null, 2);
+            var tplB64 = btoa(unescape(encodeURIComponent(tplJson)));
+            DS.uploadFileToGitHub(cfgT, tplPath, tplB64, 'Save template ' + tplFile + ' in portfolio-content/templates/')
+              .then(function () { return DS.publishProjectsVaultToGitHub(latest, 'Update templates list in projects.js'); })
+              .then(function () { DS.showToast('template saved to portfolio-content/templates/' + tplFile + ' ✓'); })
+              .catch(function (e) { DS.showToast(e.message); });
+          } else {
+            DS.triggerDownload(JSON.stringify(tplObj, null, 2), tplFile, 'application/json');
+            DS.showToast('template saved locally & downloaded (' + tplFile + ') ✓');
+          }
+          renderAdmin();
         }
       });
     });
@@ -667,32 +820,187 @@
   }
 
   /* ---------- Tab 6: Security & GitHub Publish ---------- */
+  function renderMusicTab(body, data) {
+    if (!data.site) data.site = {};
+    if (!data.site.music) data.site.music = { autoplay: true, urls: [] };
+    if (!Array.isArray(data.site.music.urls)) data.site.music.urls = [];
+    var m = data.site.music;
+    body.innerHTML =
+      '<div class="admin-head"><div><h2>background music (a1 playlist)</h2><p style="margin:4px 0 0;color:var(--muted);font-size:13.5px;">upload songs locally (persists in your browser &amp; syncs with home!) or add hosted mp3 urls so every github pages visitor hears them.</p></div></div>' +
+      '<div class="admin-card">' +
+      '  <label style="display:flex;align-items:center;gap:10px;font-weight:700;cursor:pointer;">' +
+      '    <input type="checkbox" id="mus-autoplay"' + (m.autoplay !== false ? ' checked' : '') + ' />' +
+      '    <span>Autoplay music on landing page (starts immediately or on first tap if browser blocks)</span>' +
+      '  </label>' +
+      '</div>' +
+      '<div class="admin-card">' +
+      '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
+      '    <strong>Uploaded Songs (Saved in Browser)</strong>' +
+      '    <button type="button" class="pill-btn primary small" id="mus-upload-btn">+ upload mp3 / wav / m4a</button>' +
+      '    <input type="file" id="mus-file-input" accept="audio/*" multiple hidden />' +
+      '  </div>' +
+      '  <div id="mus-local-list" style="display:flex;flex-direction:column;gap:8px;"><em style="color:var(--muted);font-size:13px;">loading…</em></div>' +
+      '</div>' +
+      '<div class="admin-card">' +
+      '  <strong style="display:block;margin-bottom:10px;">Public Song URLs (Saved in data.js for ALL visitors)</strong>' +
+      '  <div id="mus-url-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
+      '    <input id="mus-url-name" type="text" placeholder="Song title (e.g. Intro Beat)" style="flex:1;min-width:140px;" />' +
+      '    <input id="mus-url-val" type="text" placeholder="intro-track.mp3 or https://.../song.mp3" style="flex:2;min-width:200px;" />' +
+      '    <button type="button" class="pill-btn secondary small" id="mus-url-add">+ add url</button>' +
+      '  </div>' +
+      '</div>' +
+      '<audio id="mus-preview" controls style="width:100%;margin-top:8px;display:none;"></audio>';
+
+    document.getElementById('mus-autoplay').addEventListener('change', function (e) {
+      var d = DS.loadData();
+      if (!d.site.music) d.site.music = { autoplay: true, urls: [] };
+      d.site.music.autoplay = !!e.target.checked;
+      DS.saveData(d);
+      DS.showToast('Autoplay ' + (e.target.checked ? 'enabled' : 'disabled') + ' ✓');
+    });
+
+    function drawUrls() {
+      var d = DS.loadData();
+      var urls = (d.site && d.site.music && Array.isArray(d.site.music.urls)) ? d.site.music.urls : [];
+      var box = document.getElementById('mus-url-list');
+      if (!urls.length) {
+        box.innerHTML = '<em style="color:var(--muted);font-size:13px;">no public urls added yet. tip: drop intro-track.mp3 into dockfolio-studio/ and add it here.</em>';
+        return;
+      }
+      box.innerHTML = urls.map(function (u, idx) {
+        return '<div class="mus-row"><div><strong>' + esc(u.name || 'Track') + '</strong><br/><small style="color:var(--muted);">' + esc(u.url) + '</small></div>' +
+          '<div style="display:flex;gap:6px;"><button type="button" class="pill-btn secondary small" data-prev-url="' + esc(u.url) + '">▶ play</button><button type="button" class="pill-btn secondary small" data-del-url="' + idx + '" style="color:#b91c1c;">remove</button></div></div>';
+      }).join('');
+      box.querySelectorAll('[data-prev-url]').forEach(function (btn) {
+        btn.onclick = function () {
+          var pv = document.getElementById('mus-preview');
+          pv.style.display = 'block'; pv.src = btn.getAttribute('data-prev-url'); pv.play().catch(function () {});
+        };
+      });
+      box.querySelectorAll('[data-del-url]').forEach(function (btn) {
+        btn.onclick = function () {
+          var d2 = DS.loadData();
+          d2.site.music.urls.splice(Number(btn.getAttribute('data-del-url')), 1);
+          DS.saveData(d2); drawUrls();
+          DS.showToast('Removed URL song ✓');
+        };
+      });
+    }
+
+    function drawLocal() {
+      var box = document.getElementById('mus-local-list');
+      if (!DS.loadMusicTracks) { box.innerHTML = '<em>music store unavailable</em>'; return; }
+      DS.loadMusicTracks().then(function (tracks) {
+        if (!tracks.length) {
+          box.innerHTML = '<em style="color:var(--muted);font-size:13px;">no uploaded songs yet — click "+ upload mp3 / wav / m4a" above.</em>';
+          return;
+        }
+        box.innerHTML = tracks.map(function (t) {
+          var mb = ((t.size || 0) / (1024 * 1024)).toFixed(2);
+          return '<div class="mus-row"><div><strong>♪ ' + esc(t.name) + '</strong><br/><small style="color:var(--muted);">' + mb + ' MB · saved locally</small></div>' +
+            '<div style="display:flex;gap:6px;"><button type="button" class="pill-btn secondary small" data-prev-id="' + esc(t.id) + '">▶ play</button><button type="button" class="pill-btn secondary small" data-del-id="' + esc(t.id) + '" style="color:#b91c1c;">remove</button></div></div>';
+        }).join('');
+        box.querySelectorAll('[data-prev-id]').forEach(function (btn) {
+          btn.onclick = function () {
+            var id = btn.getAttribute('data-prev-id');
+            var hit = tracks.filter(function (x) { return x.id === id; })[0];
+            if (!hit) return;
+            var pv = document.getElementById('mus-preview');
+            var ext = String(hit.name || '').toLowerCase().split('.').pop();
+            var mime = hit.type || (ext === 'wav' ? 'audio/wav' : ext === 'm4a' ? 'audio/mp4' : ext === 'ogg' ? 'audio/ogg' : 'audio/mpeg');
+            var typed = hit.data instanceof ArrayBuffer ? new Blob([hit.data], { type: mime }) : new Blob([hit.blob], { type: mime });
+            pv.style.display = 'block'; pv.volume = 0.85; pv.src = URL.createObjectURL(typed);
+            pv.play().catch(function (err) { DS.showToast('Playback error: ' + (err && err.message ? err.message : 'try MP3/WAV')); });
+          };
+        });
+        box.querySelectorAll('[data-del-id]').forEach(function (btn) {
+          btn.onclick = function () {
+            DS.removeMusicTrack(btn.getAttribute('data-del-id')).then(function () {
+              DS.showToast('Removed song ✓'); drawLocal();
+            });
+          };
+        });
+      });
+    }
+
+    document.getElementById('mus-upload-btn').onclick = function () { document.getElementById('mus-file-input').click(); };
+    document.getElementById('mus-file-input').addEventListener('change', function (e) {
+      var files = e.target.files ? Array.prototype.slice.call(e.target.files) : [];
+      if (!files.length) return;
+      DS.addMusicFiles(files).then(function () {
+        e.target.value = '';
+        DS.showToast('Uploaded ' + files.length + ' song(s) ✓');
+        drawLocal();
+      });
+    });
+    document.getElementById('mus-url-add').onclick = function () {
+      var nm = document.getElementById('mus-url-name').value.trim();
+      var ur = document.getElementById('mus-url-val').value.trim();
+      if (!ur) { DS.showToast('Enter a song URL or filename first.'); return; }
+      var d = DS.loadData();
+      if (!d.site.music) d.site.music = { autoplay: true, urls: [] };
+      if (!Array.isArray(d.site.music.urls)) d.site.music.urls = [];
+      d.site.music.urls.push({ name: nm || ur.split('/').pop(), url: ur });
+      DS.saveData(d);
+      document.getElementById('mus-url-name').value = '';
+      document.getElementById('mus-url-val').value = '';
+      drawUrls();
+      DS.showToast('Added public song URL ✓');
+    };
+    drawUrls();
+    drawLocal();
+  }
+
   function renderSecurityGitHubTab(body) {
     var gh = DS.loadGitHubConfig();
     var connected = Boolean(gh.owner && gh.repo && gh.token);
+    var derivedFolder = (gh.path || 'data.js').indexOf('/') !== -1
+      ? (gh.path || 'data.js').replace(/\/[^/]*$/, '').replace(/^\/+|\/+$/g, '')
+      : '';
     body.innerHTML =
       '<div class="notice-box">' +
-      '  <strong>edit &amp; publish straight to github pages:</strong><br/>' +
-      '  connect your github repository once below (your token stays ONLY inside this browser — it is never committed to <code>data.js</code>). every time you click <strong>publish to github</strong>, your updated <code>data.js</code> commits to github and your live site updates automatically in ~30 seconds.' +
+      '  <strong>never delete old files on github again:</strong><br/>' +
+      '  every file upload below fetches the latest remote SHA with <code>cache: no-store</code>, overwrites the existing file in place (with automatic retry on <code>409</code> conflicts), and your GitHub Pages workflow automatically stamps a fresh commit hash onto every HTML file so visitors always see the newest version!' +
       '</div>' +
       '<div class="admin-card">' +
       '  <div class="admin-card-head"><h3>github live publish ' + (connected ? '<span class="tag-pill" style="background:#dcfce7;color:#166534;border-color:#bbf7d0;">connected</span>' : '') + '</h3></div>' +
       '  <form id="gh-config-form" class="form-body" style="padding:0;">' +
       '    <div class="admin-grid-2">' +
-      '      <div class="field"><label>github username</label><input id="gh-owner" value="' + esc(gh.owner) + '" placeholder="your-username" required /></div>' +
+      '      <div class="field"><label>github username</label><input id="gh-owner" value="' + esc(gh.owner) + '" placeholder="himaload07" required /></div>' +
       '      <div class="field"><label>repository name</label><input id="gh-repo" value="' + esc(gh.repo) + '" placeholder="my-portfolio" required /></div>' +
       '      <div class="field"><label>branch</label><input id="gh-branch" value="' + esc(gh.branch || 'main') + '" required /></div>' +
-      '      <div class="field"><label>file path in repo (use <code>dockfolio-studio/data.js</code> if inside that folder)</label><input id="gh-path" value="' + esc(gh.path || 'data.js') + '" placeholder="dockfolio-studio/data.js" required /></div>' +
+      '      <div class="field"><label>data.js path in repo (<code>data.js</code> at root, or <code>dockfolio-studio/data.js</code>)</label><input id="gh-path" value="' + esc(gh.path || 'data.js') + '" placeholder="data.js" required /></div>' +
       '    </div>' +
       '    <div class="field"><label>fine-grained personal access token (contents: read &amp; write)</label><input id="gh-token" type="password" value="' + esc(gh.token) + '" placeholder="github_pat_..." required /></div>' +
       '    <div class="field"><label>commit message (optional)</label><input id="gh-commit-msg" value="Update portfolio via Master Studio" /></div>' +
       '    <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
       '      <button type="submit" class="pill-btn secondary small">save connection</button>' +
-      '      <button type="button" class="pill-btn primary small" id="gh-publish-btn">↑ publish data.js to github</button>' +
+      '      <button type="button" class="pill-btn primary small" id="gh-publish-btn">↑ rewrite data.js</button>' +
+      '      <button type="button" class="pill-btn primary small" id="gh-rewrite-vault-btn" style="background:#0f2138;border-color:#0f2138;">↑ rewrite projects.js (vault)</button>' +
+      '      <button type="button" class="pill-btn secondary small" id="gh-rewrite-both-btn">↑ rewrite both (data + vault)</button>' +
       (connected ? '<button type="button" class="pill-btn danger small" id="gh-disconnect-btn">disconnect</button>' : '') +
       '    </div>' +
-      '    <p id="gh-status" style="font-size:13px;margin:4px 0 0;display:none;"></p>' +
+      '    <p id="gh-status" style="font-size:13px;margin:6px 0 0;display:none;"></p>' +
       '  </form>' +
+      '</div>' +
+      '<div class="admin-card">' +
+      '  <div class="admin-card-head"><h3>replace / upload any site files on github (no delete needed)</h3></div>' +
+      '  <p style="font-size:13px;color:var(--muted);margin:0 0 10px;line-height:1.5;">pick a target folder below and select updated files (<code>.html</code>, <code>.js</code>, <code>.css</code>, photos, videos, templates) to rewrite them directly on GitHub without deleting old files first.</p>' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
+      '    <button type="button" class="pill-btn secondary small" data-ghdir="">code root</button>' +
+      '    <button type="button" class="pill-btn secondary small" data-ghdir="portfolio-content">portfolio-content/</button>' +
+      '    <button type="button" class="pill-btn secondary small" data-ghdir="portfolio-content/photos">photos/</button>' +
+      '    <button type="button" class="pill-btn secondary small" data-ghdir="portfolio-content/videos">videos/</button>' +
+      '    <button type="button" class="pill-btn secondary small" data-ghdir="portfolio-content/templates">templates/</button>' +
+      '  </div>' +
+      '  <div class="field" style="max-width:380px;"><label>target folder in repo (blank = repo root)</label><input id="gh-upload-dir" value="' + esc(derivedFolder) + '" placeholder="(root) or portfolio-content/photos" /></div>' +
+      '  <input type="file" id="gh-multi-files" multiple accept=".html,.js,.css,.png,.jpg,.jpeg,.webp,.svg,.gif,.ico,.json,.yml,.yaml,.md,.mp3,.wav,.m4a,.ogg,.mp4,.webm,.mov,.nojekyll,.gitignore" style="display:none;" />' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">' +
+      '    <button type="button" class="pill-btn primary small" id="gh-upload-files-btn">↑ select &amp; overwrite files on github</button>' +
+      (connected ? '<a class="pill-btn secondary small" href="https://github.com/' + esc(encodeURIComponent(gh.owner)) + '/' + esc(encodeURIComponent(gh.repo)) + '/actions" target="_blank" rel="noopener">check deploy status ↗</a>' : '') +
+      '  </div>' +
+      '  <div id="gh-upload-log" style="display:none;margin-top:10px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#f8fafc;font-family:ui-monospace,monospace;font-size:12px;line-height:1.65;max-height:220px;overflow:auto;"></div>' +
       '</div>' +
       '<div class="admin-card">' +
       '  <h3 style="margin:0 0 10px;">change master password</h3>' +
@@ -706,8 +1014,9 @@
       '  </form>' +
       '</div>' +
       '<div class="admin-card">' +
-      '  <h3 style="margin:0 0 10px;">manual save &amp; backup</h3>' +
+      '  <h3 style="margin:0 0 10px;">manual save, cache refresh &amp; backup</h3>' +
       '  <div style="display:flex;flex-wrap:wrap;gap:10px;">' +
+      '    <button type="button" class="pill-btn secondary small" id="sec-pull-live">↻ pull latest live data.js</button>' +
       '    <button type="button" class="pill-btn secondary small" id="sec-save-js">↓ save updated data.js</button>' +
       '    <button type="button" class="pill-btn secondary small" id="sec-export-json">export backup .json</button>' +
       '    <button type="button" class="pill-btn secondary small" id="sec-import-json">import backup .json</button>' +
@@ -739,19 +1048,134 @@
       collectGh();
       status.style.display = 'block';
       status.className = '';
-      status.textContent = 'publishing data.js to github...';
+      status.textContent = 'fetching latest SHA & rewriting data.js on github...';
       try {
-        var msg = document.getElementById('gh-commit-msg').value.trim() || 'Update portfolio via Master Studio';
+        var msg = document.getElementById('gh-commit-msg').value.trim() || 'Rewrite data.js via Master Studio';
         var res = await DS.publishToGitHub(DS.loadData(), msg);
         var url = res && res.commit && res.commit.html_url;
         status.className = 'success-text';
-        status.innerHTML = 'published ✓ github pages will rebuild in ~30 seconds.' + (url ? ' <a href="' + esc(url) + '" target="_blank" style="text-decoration:underline;">view commit ↗</a>' : '');
-        DS.showToast('published to github ✓');
+        status.innerHTML = 'data.js ' + (res && res._action === 'created' ? 'created' : 'rewritten') + ' ✓ github pages will auto-stamp cache & rebuild in ~30s.' + (url ? ' <a href="' + esc(url) + '" target="_blank" style="text-decoration:underline;">view commit ↗</a>' : '');
+        DS.showToast('data.js rewritten on github ✓');
       } catch (err) {
         status.className = 'error-text';
         status.textContent = err.message;
       }
     };
+
+    var rwVaultBtn = document.getElementById('gh-rewrite-vault-btn');
+    if (rwVaultBtn) {
+      rwVaultBtn.onclick = async function () {
+        var status = document.getElementById('gh-status');
+        collectGh();
+        status.style.display = 'block';
+        status.className = '';
+        status.textContent = 'rewriting portfolio-content/projects.js on github...';
+        try {
+          var msg = document.getElementById('gh-commit-msg').value.trim() || 'Rewrite portfolio-content/projects.js via Master Studio';
+          var res = await DS.publishProjectsVaultToGitHub(DS.loadData(), msg);
+          var url = res && res.commit && res.commit.html_url;
+          status.className = 'success-text';
+          status.innerHTML = 'portfolio-content/projects.js ' + (res && res._action === 'created' ? 'created' : 'rewritten') + ' ✓ (code files untouched!)' + (url ? ' <a href="' + esc(url) + '" target="_blank" style="text-decoration:underline;">view commit ↗</a>' : '');
+          DS.showToast('projects.js vault rewritten ✓');
+        } catch (err) {
+          status.className = 'error-text';
+          status.textContent = err.message;
+        }
+      };
+    }
+
+    var rwBothBtn = document.getElementById('gh-rewrite-both-btn');
+    if (rwBothBtn) {
+      rwBothBtn.onclick = async function () {
+        var status = document.getElementById('gh-status');
+        collectGh();
+        status.style.display = 'block';
+        status.className = '';
+        status.textContent = 'rewriting data.js + portfolio-content/projects.js...';
+        try {
+          var msg = document.getElementById('gh-commit-msg').value.trim() || 'Rewrite data.js & projects.js vault via Master Studio';
+          var cur = DS.loadData();
+          await DS.publishToGitHub(cur, msg + ' (data.js)');
+          var res2 = await DS.publishProjectsVaultToGitHub(cur, msg + ' (projects.js)');
+          var url = res2 && res2.commit && res2.commit.html_url;
+          status.className = 'success-text';
+          status.innerHTML = 'both data.js &amp; portfolio-content/projects.js rewritten ✓ github pages rebuilding in ~30s.' + (url ? ' <a href="' + esc(url) + '" target="_blank" style="text-decoration:underline;">view commit ↗</a>' : '');
+          DS.showToast('both files rewritten on github ✓');
+        } catch (err) {
+          status.className = 'error-text';
+          status.textContent = err.message;
+        }
+      };
+    }
+
+    body.querySelectorAll('[data-ghdir]').forEach(function (chip) {
+      chip.onclick = function () {
+        var sub = chip.getAttribute('data-ghdir') || '';
+        var base = derivedFolder;
+        var full = base && sub ? (base + '/' + sub) : (sub || base);
+        var inp = document.getElementById('gh-upload-dir');
+        if (inp) inp.value = full;
+        DS.showToast('target folder set to ' + (full || '(repo root)'));
+      };
+    });
+
+    var multiInput = document.getElementById('gh-multi-files');
+    var multiBtn = document.getElementById('gh-upload-files-btn');
+    var uploadLog = document.getElementById('gh-upload-log');
+    if (multiBtn && multiInput && uploadLog) {
+      multiBtn.onclick = function () { multiInput.value = ''; multiInput.click(); };
+      multiInput.onchange = async function () {
+        var files = Array.prototype.slice.call(multiInput.files || []);
+        if (!files.length) return;
+        var cfg = collectGh();
+        var dir = (document.getElementById('gh-upload-dir').value || '').replace(/\\/g, '/').replace(/^\/+|\/+$/g, '');
+        var msgBase = document.getElementById('gh-commit-msg').value.trim() || 'Update portfolio files via Master Studio';
+        uploadLog.style.display = 'block';
+        uploadLog.innerHTML = 'preparing ' + files.length + ' file(s)...';
+        multiBtn.disabled = true;
+        multiBtn.textContent = 'uploading...';
+        var lines = [];
+        var okCount = 0;
+        for (var i = 0; i < files.length; i++) {
+          var f = files[i];
+          var relPath = dir ? (dir + '/' + f.name) : f.name;
+          lines.push('⏳ uploading ' + esc(relPath) + '...');
+          uploadLog.innerHTML = lines.join('<br/>');
+          try {
+            var buf = await f.arrayBuffer();
+            var b64 = DS.arrayBufferToBase64(buf);
+            var res = await DS.uploadFileToGitHub(cfg, relPath, b64, msgBase + ' (' + f.name + ')');
+            var act = res && res._action === 'created' ? 'created' : 'overwritten';
+            lines[lines.length - 1] = '<span style="color:#166534;">✓ ' + esc(relPath) + ' — ' + act + '</span>';
+            okCount++;
+          } catch (err) {
+            lines[lines.length - 1] = '<span style="color:#b91c1c;">✗ ' + esc(relPath) + ' — ' + esc(err.message) + '</span>';
+          }
+          uploadLog.innerHTML = lines.join('<br/>');
+          uploadLog.scrollTop = uploadLog.scrollHeight;
+        }
+        lines.push('<strong>done: ' + okCount + '/' + files.length + ' uploaded. github actions will auto-deploy &amp; bust cache in ~30s.</strong>');
+        uploadLog.innerHTML = lines.join('<br/>');
+        multiBtn.disabled = false;
+        multiBtn.textContent = '↑ select & overwrite files on github';
+        if (okCount === files.length) DS.showToast('uploaded ' + okCount + ' file(s) to github ✓');
+      };
+    }
+
+    var pullBtn = document.getElementById('sec-pull-live');
+    if (pullBtn) {
+      pullBtn.onclick = async function () {
+        pullBtn.textContent = 'refreshing...';
+        var updated = await DS.syncLiveDataFreshness(true);
+        pullBtn.textContent = '↻ pull latest live data.js';
+        if (updated) {
+          DS.showToast('loaded latest live data.js ✓');
+          renderAdmin();
+        } else {
+          DS.showToast('could not fetch live data.js (works on http/https sites)');
+        }
+      };
+    }
 
     var discBtn = document.getElementById('gh-disconnect-btn');
     if (discBtn) {
