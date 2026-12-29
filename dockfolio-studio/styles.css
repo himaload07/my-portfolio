@@ -8418,18 +8418,20 @@ h1, h2, h3, h4, .about-open-head h2, .lang-compact-txt strong {
   .sw-cube-3d { width: 54px; height: 54px; }
 }
 
-/* 5. Living Walking Mini-Himal 3D Tour Guide (walks smoothly along bottom with props!) */
+/* 5. Living Walking Himal 3D Tour Guide (sits on the RIGHT side & scrolls naturally with the page!) */
 .himal-buddy.buddy-walker {
-  position: fixed;
-  bottom: 4px;
+  position: absolute;
+  top: 76vh;
+  right: 18px;
+  left: auto;
   z-index: 120;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  align-items: flex-end;
   gap: 6px;
   pointer-events: none;
   opacity: 0;
-  will-change: left, transform;
+  will-change: right, top, transform;
 }
 
 .himal-buddy.buddy-walker.align-right {
@@ -8490,11 +8492,23 @@ h1, h2, h3, h4, .about-open-head h2, .lang-compact-txt strong {
 }
 
 .himal-buddy.buddy-walker.is-walking .hb-fig {
-  animation: hbSmoothWalk 0.65s ease-in-out infinite;
+  animation: hbWalkStep 0.36s ease-in-out infinite;
+}
+
+@keyframes hbWalkStep {
+  0%   { transform: translateY(0px) rotate(-4.5deg) scale(1, 0.98); }
+  25%  { transform: translateY(-7px) rotate(0deg) scale(0.99, 1.02); }
+  50%  { transform: translateY(0px) rotate(4.5deg) scale(1, 0.98); }
+  75%  { transform: translateY(-7px) rotate(0deg) scale(0.99, 1.02); }
+  100% { transform: translateY(0px) rotate(-4.5deg) scale(1, 0.98); }
 }
 
 .himal-buddy.buddy-walker.is-walking .hb-shadow {
-  animation: hbShadowPulse 0.65s ease-in-out infinite;
+  animation: hbShadowPulse 0.36s ease-in-out infinite;
+}
+
+.himal-buddy.buddy-walker.align-left {
+  align-items: flex-start;
 }
 
 .himal-buddy.buddy-walker.do-hop .hb-fig {
@@ -8564,20 +8578,31 @@ body.live-edit-on .himal-buddy {
 
 .hb-bubble {
   position: relative;
-  max-width: 215px;
-  padding: 10px 26px 10px 12px;
-  border-radius: 14px;
-  background: rgba(255, 255, 255, 0.96);
+  max-width: 148px;
+  padding: 6px 22px 6px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.78);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
   border: 1px solid rgba(15, 33, 56, 0.14);
-  box-shadow: 0 14px 30px -10px rgba(15, 33, 56, 0.28);
+  box-shadow: 0 6px 18px rgba(15, 33, 56, 0.08);
+  font-size: 11px;
+  line-height: 1.25;
   color: #0f2138;
-  font-size: 11.5px;
-  line-height: 1.4;
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   pointer-events: auto;
-  transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.28s ease, transform 0.28s ease;
+}
+
+.himal-buddy.buddy-walker .hb-fig {
+  opacity: 0.84;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.24s ease;
+}
+
+.himal-buddy.buddy-walker .hb-fig:hover {
+  opacity: 1;
 }
 
 .himal-buddy.bubble-quiet .hb-bubble {

@@ -887,24 +887,16 @@
       '  </div>' +
       '</div>' +
       '<div class="admin-card">' +
-      '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:12px;">' +
-      '    <strong>Uploaded Songs (Saved in Browser)</strong>' +
-      '    <button type="button" class="pill-btn primary small" id="mus-upload-btn">+ upload mp3 / wav / m4a</button>' +
-      '    <input type="file" id="mus-file-input" accept="audio/*" multiple hidden />' +
-      '  </div>' +
-      '  <div id="mus-local-list" style="display:flex;flex-direction:column;gap:8px;"><em style="color:var(--muted);font-size:13px;">loading…</em></div>' +
-      '</div>' +
-      '<div class="admin-card">' +
       '  <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;margin-bottom:8px;">' +
-      '    <strong>Public Song URLs (Saved in data.js for ALL visitors)</strong>' +
-      '    <button type="button" class="pill-btn primary small" id="mus-gh-upload-btn">↑ upload song to github (all visitors)</button>' +
+      '    <div><strong>Background Songs (Uploaded to GitHub — ALL Visitors Hear Them)</strong><br/><small style="color:var(--muted);">uploads straight to <code>portfolio-content/</code> &amp; updates <code>data.js</code> automatically (no deleting old files!)</small></div>' +
+      '    <button type="button" class="pill-btn primary small" id="mus-gh-upload-btn">↑ upload song to github (mp3 / wav / m4a)</button>' +
       '    <input type="file" id="mus-gh-file-input" accept="audio/*,.mp3,.wav,.m4a,.ogg" hidden />' +
       '  </div>' +
       '  <small id="mus-gh-status" style="display:none;color:var(--muted);margin-bottom:8px;"></small>' +
       '  <div id="mus-url-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:12px;"></div>' +
       '  <div style="display:flex;flex-wrap:wrap;gap:8px;">' +
       '    <input id="mus-url-name" type="text" placeholder="Song title (e.g. Intro Beat)" style="flex:1;min-width:140px;" />' +
-      '    <input id="mus-url-val" type="text" placeholder="intro-track.mp3 or https://.../song.mp3" style="flex:2;min-width:200px;" />' +
+      '    <input id="mus-url-val" type="text" placeholder="portfolio-content/song.mp3 or https://.../song.mp3" style="flex:2;min-width:200px;" />' +
       '    <button type="button" class="pill-btn secondary small" id="mus-url-add">+ add url</button>' +
       '  </div>' +
       '</div>' +
@@ -995,16 +987,6 @@
       });
     }
 
-    document.getElementById('mus-upload-btn').onclick = function () { document.getElementById('mus-file-input').click(); };
-    document.getElementById('mus-file-input').addEventListener('change', function (e) {
-      var files = e.target.files ? Array.prototype.slice.call(e.target.files) : [];
-      if (!files.length) return;
-      DS.addMusicFiles(files).then(function () {
-        e.target.value = '';
-        DS.showToast('Uploaded ' + files.length + ' song(s) ✓');
-        drawLocal();
-      });
-    });
     var ghMusBtn = document.getElementById('mus-gh-upload-btn');
     var ghMusIn = document.getElementById('mus-gh-file-input');
     var ghMusStat = document.getElementById('mus-gh-status');
@@ -1044,7 +1026,7 @@
           DS.showToast(err.message);
         } finally {
           ghMusBtn.disabled = false;
-          ghMusBtn.textContent = '↑ upload song to github (all visitors)';
+          ghMusBtn.textContent = '↑ upload song to github (mp3 / wav / m4a)';
         }
       });
     }
@@ -1063,7 +1045,6 @@
       DS.showToast('Added public song URL ✓');
     };
     drawUrls();
-    drawLocal();
   }
 
   function renderSecurityGitHubTab(body) {

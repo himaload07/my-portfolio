@@ -3415,23 +3415,27 @@
       updateAudioUi(false);
     }
 
-    function fadeAudioTo(targetVol, pauseOnZero) {
+    function fadeAudioTo(targetVol, pauseOnZero, durationMs) {
       if (synthGain && synthCtx && !hasCustomTrack) {
-        try { synthGain.gain.setTargetAtTime(targetVol > 0 ? 0.65 : 0.0001, synthCtx.currentTime, 0.08); } catch (e) {}
+        try { synthGain.gain.setTargetAtTime(targetVol > 0 ? 0.65 : 0.0001, synthCtx.currentTime, 0.22); } catch (e) {}
         if (pauseOnZero && targetVol <= 0.01) {
-          stopSynthAmbient();
-          updateAudioUi(false);
+          setTimeout(function () { stopSynthAmbient(); updateAudioUi(false); }, Math.min(450, durationMs || 450));
         }
         return;
       }
       if (!audioEl) return;
       if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
       var start = audioEl.volume;
-      var steps = 6, i = 0;
+      var dur = durationMs || (targetVol > start ? 1100 : 850);
+      var stepMs = 28;
+      var steps = Math.max(8, Math.round(dur / stepMs));
+      var i = 0;
       fadeTimer = setInterval(function () {
         i++;
-        var t = i / steps;
-        audioEl.volume = Math.max(0, Math.min(1, start + (targetVol - start) * t));
+        var p = Math.min(1, i / steps);
+        // Smooth ease-in-out sine curve so volume rises and falls cinematically
+        var eased = 0.5 - Math.cos(p * Math.PI) / 2;
+        audioEl.volume = Math.max(0, Math.min(1, start + (targetVol - start) * eased));
         if (i >= steps) {
           clearInterval(fadeTimer); fadeTimer = null;
           if (pauseOnZero && targetVol <= 0.01 && !audioEl.paused) {
@@ -3439,25 +3443,28 @@
             updateAudioUi(false);
           }
         }
-      }, 30);
+      }, stepMs);
     }
     function syncAudioPlayback(shouldPlay) {
       if (!audioWanted) return;
       if (shouldPlay) {
         if (hasCustomTrack) {
           if (fadeTimer) { clearInterval(fadeTimer); fadeTimer = null; }
-          audioEl.volume = 0.85;
+          // Start silent and fade in smoothly so music never blasts suddenly!
+          if (audioEl.paused) audioEl.volume = 0;
+          var targetVolNow = computeScrollVolume();
           var pr = audioEl.play();
           if (pr && typeof pr.then === 'function') {
             pr.then(function () {
-              audioEl.volume = 0.85;
               updateAudioUi(true);
               cleanupUnlock();
+              fadeAudioTo(targetVolNow, false, 1100);
             }).catch(function () {
               updateAudioUi(false, true);
             });
           } else {
             updateAudioUi(true);
+            fadeAudioTo(targetVolNow, false, 1100);
           }
         } else {
           if (startSynthAmbient()) {
@@ -3468,7 +3475,7 @@
           }
         }
       } else {
-        fadeAudioTo(0, true);
+        fadeAudioTo(0, true, 850);
       }
     }
     if (audioBtn && audioEl) {
@@ -3579,22 +3586,42 @@
     });
     hydrateSavedPlaylist(true);
 
-    // Stop music crisply whenever user scrolls past the hero/timeline, switches tabs, or leaves page!
+    // Smooth scroll-linked volume fade: gently fades out as you scroll down & fades in as you scroll back up!
     var heroOut = false;
+    function computeScrollVolume() {
+      if (!document.body.contains(hero)) return 0;
+      var rect = hero.getBoundingClientRect();
+      var startFadeBottom = Math.max(420, rect.height * 0.78);
+      var stopBottom = 180;
+      if (rect.bottom >= startFadeBottom) return 0.85;
+      if (rect.bottom <= stopBottom) return 0;
+      var ratio = (rect.bottom - stopBottom) / Math.max(1, startFadeBottom - stopBottom);
+      return Math.max(0, Math.min(0.85, Math.pow(ratio, 1.5) * 0.85));
+    }
     window.addEventListener('scroll', function () {
       if (!document.body.contains(hero)) return;
       var rect = hero.getBoundingClientRect();
-      var offHero = rect.bottom < 220;
+      var offHero = rect.bottom < 180;
       if (offHero !== heroOut) {
         heroOut = offHero;
         if (offHero) {
-          fadeAudioTo(0, true);
+          fadeAudioTo(0, true, 850);
         } else if (playing && audioWanted && !userPaused) {
           if (playlist.length > 1) {
             loadTrackAt(trackIdx + 1, true);
           } else {
             syncAudioPlayback(true);
           }
+        }
+        return;
+      }
+      // Continuously duck volume smoothly while scrolling through the hero zone
+      if (!offHero && playing && audioWanted && !userPaused && !fadeTimer) {
+        var sv = computeScrollVolume();
+        if (hasCustomTrack && audioEl && !audioEl.paused) {
+          audioEl.volume = sv;
+        } else if (synthGain && synthCtx && !hasCustomTrack) {
+          try { synthGain.gain.setTargetAtTime(sv > 0.01 ? (sv / 0.85) * 0.65 : 0.0001, synthCtx.currentTime, 0.12); } catch (e) {}
         }
       }
     }, { passive: true });
@@ -4756,32 +4783,31 @@
 
     var tourStops = {
       home: [
-        { x: 6, prop: 'cam', title: 'Action! I’m Himal', sub: 'Check out my Premiere Pro timeline!' },
-        { x: 18, prop: 'wave', title: 'Welcome to my portfolio!', sub: 'Scroll down to watch my Showreel.' },
-        { x: 58, prop: 'laptop', title: 'Try clicking the LUTs!', sub: 'Standard · Amber · Noir · Cyber live!' },
-        { x: 84, prop: 'cam', title: '1.5 yrs crafting motion', sub: 'Hit About or Works to explore!' }
+        { x: 84, prop: 'cam', title: 'I’m Himal', sub: 'Scroll down ↓' },
+        { x: 84, prop: 'cam', title: 'Showreel', sub: 'Hit play ▶' },
+        { x: 84, prop: 'laptop', title: 'Tap a work', sub: 'Case studies' },
+        { x: 84, prop: 'phone', title: 'Let’s talk!', sub: 'Open for work' }
       ],
       about: [
-        { x: 78, prop: 'laptop', title: 'Hey! Here’s my story', sub: '1.5 yrs editing, design & AI workflows.' },
-        { x: 22, prop: 'laptop', title: 'Love the 3D dock?', sub: 'Hover Ae, Pr, Ai, Ps, Id & Ca!' },
-        { x: 70, prop: 'wave', title: 'Click any skill pill!', sub: 'It filters my matching works live.' },
-        { x: 14, prop: 'laptop', title: 'मराठी · हिंदी · नेपाली · EN', sub: 'Scroll down to see all my credentials.' }
+        { x: 84, prop: 'laptop', title: 'That’s me!', sub: '1.5 yrs exp' },
+        { x: 84, prop: 'laptop', title: 'My toolkit', sub: '3D apps' },
+        { x: 84, prop: 'wave', title: 'Say hi!', sub: 'Let’s connect' }
       ],
       contents: [
-        { x: 76, prop: 'cam', title: 'Here’s everything I make', sub: 'Pick any card to jump right in!' },
-        { x: 20, prop: 'laptop', title: 'Your tour guide here!', sub: 'Videos, brand systems & AI visuals.' }
+        { x: 84, prop: 'cam', title: 'My index', sub: 'Pick a section' },
+        { x: 84, prop: 'wave', title: 'Explore ↓', sub: 'Works & bio' }
       ],
       work: [
-        { x: 78, prop: 'laptop', title: 'Let me show my work!', sub: 'Look for Show in Behance links too.' },
-        { x: 18, prop: 'cam', title: 'Hover any project card', sub: 'Click to open the full case study.' }
+        { x: 84, prop: 'laptop', title: 'My works', sub: 'Explore ↓' },
+        { x: 84, prop: 'cam', title: 'Tap a work', sub: 'Case studies' }
       ],
       project: [
-        { x: 80, prop: 'cam', title: 'Behind the scenes!', sub: 'Tap any image to zoom full-screen.' },
-        { x: 20, prop: 'laptop', title: 'Glad you opened this one', sub: 'Scroll to inspect every detail.' }
+        { x: 84, prop: 'cam', title: 'BTS media', sub: 'Img · GIF · Vid' },
+        { x: 84, prop: 'laptop', title: 'Next work →', sub: 'Keep scrolling' }
       ],
       contact: [
-        { x: 76, prop: 'phone', title: 'Say hi anytime!', sub: 'Call, email, or connect on LinkedIn.' },
-        { x: 24, prop: 'phone', title: 'Open for work · 2026', sub: 'I reply fast — let’s build together!' }
+        { x: 84, prop: 'phone', title: 'Say hi!', sub: 'Fast reply' },
+        { x: 84, prop: 'wave', title: '2026 open', sub: 'Let’s create' }
       ]
     };
 
@@ -4794,13 +4820,14 @@
 
     var stops = tourStops[page] || tourStops.home;
     var stopIdx = 0;
-    var currentX = (stops[0].x > 50) ? 106 : -16; // start off-screen and stride in!
     var lastVisitAt = 0, leaveTimer = null, nextRandomTimer = null;
 
     var wrap = document.createElement('aside');
     wrap.id = 'himal-buddy';
-    wrap.className = 'himal-buddy buddy-walker';
-    wrap.style.left = currentX + '%';
+    wrap.className = 'himal-buddy buddy-walker align-right';
+    wrap.style.left = 'auto';
+    wrap.style.right = '-140px'; // enter smoothly from the RIGHT side of your screen!
+    wrap.style.top = (Math.max(460, window.innerHeight - 175)) + 'px';
     wrap.setAttribute('aria-label', 'Himal living tour guide');
     wrap.innerHTML =
       '<div class="hb-bubble" id="hb-bubble">' +
@@ -4821,67 +4848,332 @@
     var closeBtn = wrap.querySelector('#hb-close');
     var quietTimer = null, walkDoneTimer = null;
 
-    // Calm, poised entrance: gently glides into a clean resting spot (no clumsy flipping or looping!)
-    function walkVisit(stop) {
+    // Dynamic section-tracking companion: physically travels from section to section & visits active forms!
+    var sectionScrollTimer = null;
+    var activeSectionEl = null;
+
+    function buildSectionCue(el, fallbackStop) {
+      if (!el) return fallbackStop;
+      var cls = String(el.className || '').toLowerCase();
+      var txt = String(el.textContent || '').toLowerCase().slice(0, 260);
+      if (el.tagName === 'FORM' || cls.indexOf('contact-form') !== -1 || el.querySelector('form')) {
+        return { prop: 'phone', title: 'Say hi!', sub: 'Fast reply' };
+      }
+      if (cls.indexOf('editor-hero') !== -1) {
+        return { prop: 'cam', title: 'I’m Himal', sub: 'Scroll down ↓' };
+      }
+      if (txt.indexOf('table of contents') !== -1 || cls.indexOf('toc') !== -1) {
+        return { prop: 'cam', title: 'My index', sub: 'Pick a section' };
+      }
+      if (cls.indexOf('showreel') !== -1 || txt.indexOf('showreel') !== -1) {
+        return { prop: 'cam', title: 'Showreel', sub: 'Hit play ▶' };
+      }
+      if (txt.indexOf('creative & editing suite') !== -1 || txt.indexOf('software') !== -1 || cls.indexOf('dock') !== -1) {
+        return { prop: 'laptop', title: 'My toolkit', sub: '3D apps' };
+      }
+      if (cls.indexOf('about') !== -1 || txt.indexOf('1.5 years') !== -1) {
+        return { prop: 'laptop', title: 'That’s me!', sub: '1.5 yrs exp' };
+      }
+      if (cls.indexOf('page-header') !== -1) {
+        return { prop: 'wave', title: page === 'work' ? 'My works' : (page === 'contents' ? 'Index' : 'Hi there!'), sub: 'Explore ↓' };
+      }
+      if (cls.indexOf('project-entry') !== -1 || cls.indexOf('works') !== -1 || txt.indexOf('selected works') !== -1) {
+        return { prop: 'laptop', title: 'Tap a work', sub: 'Case studies' };
+      }
+      if (cls.indexOf('case-story') !== -1 || cls.indexOf('gallery-grid') !== -1) {
+        return { prop: 'cam', title: 'BTS media', sub: 'Img · GIF · Vid' };
+      }
+      if (cls.indexOf('cta') !== -1 || txt.indexOf('let’s connect') !== -1 || txt.indexOf('say hello') !== -1) {
+        return { prop: 'phone', title: 'Let’s talk!', sub: 'Open for work' };
+      }
+      return fallbackStop;
+    }
+
+    function collectSectionTargets() {
+      // Exact hand-picked blank-space anchors per page (no top-overlap on About!)
+      var sel;
+      if (page === 'home') {
+        sel = '.editor-hero, .showreel-section, .ai-dock-3d, .toc-section, section, .project-entry, .cta-band';
+      } else if (page === 'about') {
+        sel = '.about-portrait-wrap, .ai-dock-3d, .skills-section, .cta-band';
+      } else if (page === 'work' || page === 'contents') {
+        sel = '.page-header, .cta-band, .next-project-box, footer';
+      } else if (page === 'contact') {
+        sel = '.page-header, form.contact-form, .cta-band';
+      } else {
+        sel = '.page-header, .case-story, .gallery-grid, .cta-band, .mac-window';
+      }
+      var raw = Array.prototype.slice.call(document.querySelectorAll(sel));
+      var filtered = raw.filter(function (el) {
+        if (!el || el.closest('#himal-buddy') || el.closest('header')) return false;
+        if (page === 'about' && el.classList && el.classList.contains('page-header')) return false; // skip About top!
+        var r = el.getBoundingClientRect();
+        return r.height >= 90 && r.width >= 180;
+      });
+      if (!filtered.length) {
+        var mainEl = document.getElementById('page-root');
+        if (mainEl) filtered.push(mainEl);
+      }
+      return filtered;
+    }
+
+    function computeBuddyTopForEl(targetEl) {
+      var maxDoc = Math.max(460, document.documentElement.scrollHeight - 190);
+      var viewMid = window.scrollY + Math.max(360, window.innerHeight - 185);
+      if (!targetEl) return Math.min(maxDoc, viewMid);
+      var r = targetEl.getBoundingClientRect();
+      var elTop = window.scrollY + r.top;
+      var elBottom = elTop + r.height;
+      // Place Himal comfortably inside the visible lower-right zone of that active section
+      var preferred = Math.min(elBottom - 165, Math.max(elTop + 40, viewMid));
+      return Math.max(180, Math.min(maxDoc, preferred));
+    }
+
+    var walkSwapTimer = null;
+    var visitCount = 0;
+
+    function resolveExactSpot(targetEl, forceSide) {
+      var vw = window.innerWidth;
+      var sy = window.scrollY;
+      var figW = 96, figH = 118;
+
+      // 1. Cover Hero on Home — always bottom-right blank corner
+      if (targetEl && targetEl.classList && targetEl.classList.contains('editor-hero')) {
+        return {
+          mode: 'right',
+          pos: Math.max(18, vw >= 1200 ? 28 : 18),
+          top: computeBuddyTopForEl(targetEl),
+          side: 'right'
+        };
+      }
+
+      // 2. Software / AI Applications Dock — stand in the BIG open blank area to the RIGHT of .ai-dock-3d!
+      if (targetEl) {
+        var aiDock = targetEl.classList && targetEl.classList.contains('ai-dock-3d')
+          ? targetEl
+          : targetEl.querySelector('.ai-dock-3d');
+        if (aiDock) {
+          var dr = aiDock.getBoundingClientRect();
+          if (vw - dr.right >= figW + 44) {
+            return {
+              mode: 'left',
+              pos: Math.round(dr.right + 42),
+              top: Math.round(sy + dr.bottom - figH - 18),
+              side: 'left'
+            };
+          }
+        }
+      }
+
+      // 3. Languages section — NEVER stand on top of Marathi/Hindi/Nepali/English cards!
+      if (targetEl && ((targetEl.querySelector && targetEl.querySelector('.lang-4-row')) || (targetEl.classList && targetEl.classList.contains('lang-4-row')))) {
+        // Skip Languages card row so all 4 language cards stay 100% clean and uncovered!
+        return null;
+      }
+
+      // 4. Project card (.project-entry like kuro tea) — stand neatly in the open strip to the RIGHT of the tags/link, ABOVE the macOS artwork window!
+      if (targetEl && targetEl.classList && targetEl.classList.contains('project-entry')) {
+        var macWin = targetEl.querySelector('.mac-window');
+        var pr = targetEl.getBoundingClientRect();
+        if (macWin) {
+          var mr = macWin.getBoundingClientRect();
+          // If outer side margin outside the macOS window is wide enough, stand cleanly outside it!
+          if (vw - mr.right >= figW + 32) {
+            return {
+              mode: 'right',
+              pos: Math.max(14, Math.round((vw - mr.right - figW) / 2)),
+              top: Math.round(sy + mr.top + 36),
+              side: 'right'
+            };
+          }
+          // Otherwise, stand in the open blank cream space on the right side of the project header row (above the artwork window!)
+          if (mr.top - pr.top >= 110) {
+            return {
+              mode: 'right',
+              pos: Math.max(18, Math.round(vw - mr.right + 12)),
+              top: Math.round(sy + mr.top - figH - 36),
+              side: 'right'
+            };
+          }
+        }
+        return null;
+      }
+
+      // 5. About portrait / Page header / CTA / Form — stand cleanly on the open right/left edge
+      var r = targetEl ? targetEl.getBoundingClientRect() : null;
+      var innerW = r ? r.width : vw;
+      var side = forceSide || (visitCount % 2 === 0 ? 'right' : 'left');
+      // Only show on non-hero sections when genuinely clear side space OR open CTA/header space exists
+      var isOpenZone = targetEl && (
+        targetEl.classList.contains('page-header') ||
+        targetEl.classList.contains('cta-band') ||
+        targetEl.tagName === 'FORM' ||
+        targetEl.classList.contains('contact-form') ||
+        (targetEl.textContent || '').toLowerCase().indexOf('say hello') !== -1 ||
+        (targetEl.textContent || '').toLowerCase().indexOf('let’s connect') !== -1
+      );
+      if (!isOpenZone && r && (vw - r.right) < figW + 18 && r.left < figW + 18 && innerW > vw * 0.85) {
+        return null;
+      }
+      var restInset = vw >= 1200 ? 28 : 18;
+      if (isOpenZone) {
+        return {
+          mode: side,
+          pos: restInset,
+          top: targetEl.classList.contains('cta-band') && r
+            ? Math.round(sy + r.top + 28)
+            : computeBuddyTopForEl(targetEl),
+          side: side
+        };
+      }
+      if (r && (vw - r.right) >= figW + 18) {
+        return { mode: 'right', pos: Math.max(14, Math.round((vw - r.right - figW) / 2)), top: computeBuddyTopForEl(targetEl), side: 'right' };
+      }
+      if (r && r.left >= figW + 18) {
+        return { mode: 'left', pos: Math.max(14, Math.round((r.left - figW) / 2)), top: computeBuddyTopForEl(targetEl), side: 'left' };
+      }
+      return null;
+    }
+
+    function walkVisit(stop, targetEl, forceSide) {
       if (isLiveEditOn() || !document.body.contains(wrap)) return;
-      lastVisitAt = Date.now();
+      var isInitialHero = lastVisitAt === 0;
+      if (!isInitialHero && (Date.now() - lastVisitAt) < 900) return;
+
       clearTimeout(leaveTimer);
       clearTimeout(nextRandomTimer);
-      var targetX = (page === 'home') ? 2 : Math.max(4, Math.min(86, stop.x));
-      wrap.classList.remove('face-left', 'is-walking', 'do-hop', 'bubble-quiet');
-      wrap.classList.toggle('align-right', targetX > 55);
-      wrap.classList.add('is-in', 'is-poised');
-      wrap.style.transition = 'left 0.85s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease';
-      if (imgEl && propImgMap[stop.prop]) {
-        imgEl.onerror = function () { imgEl.onerror = null; imgEl.src = propImgMap.wave; };
-        imgEl.src = propImgMap[stop.prop];
-      }
-      if (titleEl) titleEl.textContent = stop.title;
-      if (subEl) subEl.textContent = stop.sub;
-      requestAnimationFrame(function () {
-        currentX = targetX;
-        wrap.style.left = targetX + '%';
-      });
+      clearTimeout(walkSwapTimer);
+      clearTimeout(walkDoneTimer);
       clearTimeout(quietTimer);
-      quietTimer = setTimeout(function () {
-        wrap.classList.add('bubble-quiet');
-      }, 4800);
+
+      var spot = resolveExactSpot(targetEl, forceSide);
+      if (!spot) {
+        wrap.style.transition = 'opacity 0.2s ease';
+        wrap.style.opacity = '0';
+        wrap.classList.remove('is-in', 'is-walking');
+        return;
+      }
+
+      var side = spot.side;
+      var restInsetPx = spot.pos;
+      var entryOffPx = spot.mode === 'left' && spot.pos > 160 ? (spot.pos - 54) : -108;
+      var nextTop = spot.top;
+      var wasVisible = wrap.classList.contains('is-in');
+
+      lastVisitAt = Date.now();
+      visitCount++;
+
+      function enterFromSide() {
+        if (!document.body.contains(wrap)) return;
+        if (imgEl && propImgMap[stop.prop]) {
+          imgEl.onerror = function () { imgEl.onerror = null; imgEl.src = propImgMap.wave; };
+          imgEl.src = propImgMap[stop.prop];
+        }
+        if (titleEl) titleEl.textContent = stop.title;
+        if (subEl) subEl.textContent = stop.sub;
+
+        wrap.classList.remove('is-poised', 'do-hop', 'bubble-quiet', 'align-right', 'align-left', 'face-left');
+        wrap.classList.add(side === 'right' ? 'align-right' : 'align-left');
+        if (side === 'right') wrap.classList.add('face-left');
+        wrap.style.transform = '';
+        wrap.style.transformOrigin = '';
+
+        wrap.style.transition = 'none';
+        wrap.style.top = nextTop + 'px';
+        if (spot.mode === 'right') {
+          wrap.style.left = 'auto';
+          wrap.style.right = entryOffPx + 'px';
+        } else {
+          wrap.style.right = 'auto';
+          wrap.style.left = entryOffPx + 'px';
+        }
+        wrap.style.opacity = '0';
+        void wrap.offsetWidth;
+
+        wrap.classList.add('is-in', 'is-walking');
+        wrap.style.transition = (spot.mode === 'right' ? 'right' : 'left') + ' 0.72s cubic-bezier(0.22, 0.85, 0.36, 1), opacity 0.22s ease';
+        wrap.style.opacity = '1';
+        if (spot.mode === 'right') wrap.style.right = restInsetPx + 'px';
+        else wrap.style.left = restInsetPx + 'px';
+
+        walkDoneTimer = setTimeout(function () {
+          wrap.classList.remove('is-walking');
+          wrap.classList.add('is-poised');
+        }, 760);
+        quietTimer = setTimeout(function () {
+          wrap.classList.add('bubble-quiet');
+        }, 2600);
+      }
+
+      if (wasVisible) {
+        wrap.style.transition = 'opacity 0.16s ease';
+        wrap.style.opacity = '0';
+        walkSwapTimer = setTimeout(enterFromSide, 170);
+      } else {
+        enterFromSide();
+      }
+    }
+
+    function visitVisibleSection() {
+      if (isLiveEditOn() || !document.body.contains(wrap)) return;
+      var targets = collectSectionTargets();
+      if (!targets.length) return;
+      var anchorY = window.innerHeight * 0.48;
+      var best = null, bestDist = Infinity;
+      targets.forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (r.bottom < 80 || r.top > window.innerHeight - 60) return;
+        var center = (Math.max(0, r.top) + Math.min(window.innerHeight, r.bottom)) / 2;
+        var d = Math.abs(center - anchorY);
+        if (d < bestDist) { bestDist = d; best = el; }
+      });
+      if (!best || best === activeSectionEl) return;
+      activeSectionEl = best;
+      var cue = buildSectionCue(best, stops[stopIdx % stops.length]);
+      stopIdx = (stopIdx + 1) % stops.length;
+      // Cover hero on Home ALWAYS uses the viewer's RIGHT side!
+      var forced = (page === 'home' && best.classList && best.classList.contains('editor-hero')) ? 'right' : undefined;
+      walkVisit(cue, best, forced);
     }
 
     function walkOff() {}
     function scheduleNextSurprise() {}
 
-    // Fast responsive entrance: landing page ~150ms, inner pages 1.2s idle!
+    // Visit sections naturally after visitor pauses 2–3s on inner pages (cover hero appears promptly in ~0.25s!)
     var idleTimer = null, isHere = false;
-    var idleDelayMs = (page === 'home') ? 150 : 1200;
-    function resetIdleTimer() {
-      if (isHere || isLiveEditOn() || !document.body.contains(wrap)) return;
-      clearTimeout(idleTimer);
-      idleTimer = setTimeout(function () {
-        if (isLiveEditOn() || !document.body.contains(wrap)) return;
-        isHere = true;
-        walkVisit(stops[stopIdx]);
-        stopIdx = (stopIdx + 1) % stops.length;
-      }, page === 'home' && lastVisitAt === 0 ? 150 : 1200);
+    function randomPauseMs() {
+      return 1900 + Math.floor(Math.random() * 900); // 1.9s – 2.8s natural pause
     }
-    ['scroll', 'mousemove', 'keydown', 'pointerdown', 'touchstart'].forEach(function (ev) {
-      window.addEventListener(ev, resetIdleTimer, { passive: true });
-    });
-    var origWalkOff = walkOff;
-    walkOff = function () {
-      origWalkOff();
-      setTimeout(function () { isHere = false; resetIdleTimer(); }, 3000);
-    };
-    if (page === 'home') {
+    window.addEventListener('scroll', function () {
+      if (!document.body.contains(wrap) || isLiveEditOn()) return;
+      clearTimeout(sectionScrollTimer);
+      sectionScrollTimer = setTimeout(visitVisibleSection, randomPauseMs());
+    }, { passive: true });
+    window.addEventListener('resize', function () {
+      if (!document.body.contains(wrap) || isLiveEditOn()) return;
+      activeSectionEl = null;
+      clearTimeout(sectionScrollTimer);
+      sectionScrollTimer = setTimeout(visitVisibleSection, 500);
+    }, { passive: true });
+
+    document.addEventListener('focusin', function (e) {
+      if (!document.body.contains(wrap) || isLiveEditOn()) return;
+      var t = e.target;
+      if (!t || (t.tagName !== 'INPUT' && t.tagName !== 'TEXTAREA' && t.tagName !== 'SELECT')) return;
+      var formEl = t.closest('form') || t;
+      if (formEl === activeSectionEl) return;
+      activeSectionEl = formEl;
+      walkVisit({ prop: 'phone', title: 'Right beside you!', sub: 'Filling this form? I reply fast!' }, formEl, 'right');
+    }, true);
+
+    setTimeout(function () {
+      if (isLiveEditOn() || !document.body.contains(wrap)) return;
       isHere = true;
-      setTimeout(function () {
-        if (isLiveEditOn() || !document.body.contains(wrap)) return;
-        walkVisit(stops[stopIdx]);
-        stopIdx = (stopIdx + 1) % stops.length;
-      }, idleDelayMs);
-    } else {
-      resetIdleTimer();
-    }
+      var targets = collectSectionTargets();
+      activeSectionEl = targets[0] || null;
+      walkVisit(buildSectionCue(activeSectionEl, stops[0]), activeSectionEl, 'right');
+      stopIdx = 1 % stops.length;
+    }, page === 'home' ? 250 : randomPauseMs());
 
     fig.addEventListener('click', function () {
       isHere = true;
