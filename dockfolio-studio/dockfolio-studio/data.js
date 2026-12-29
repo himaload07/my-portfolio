@@ -94,7 +94,7 @@
 
   window.DEFAULT_PORTFOLIO_DATA = {
     schemaVersion: 2,
-    publishedAt: '2026-12-29T07:35:00.000Z',
+    publishedAt: '2026-12-29T07:50:00.000Z',
     auth: {
       salt: 'dockfolio-studio-v1',
       hash: '',

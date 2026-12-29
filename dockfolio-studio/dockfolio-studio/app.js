@@ -327,21 +327,36 @@
     return data;
   }
 
+  function mergeUserContentVault(baseData, vault) {
+    var out = deepClone(baseData || {});
+    if (!vault || typeof vault !== 'object') return out;
+    if (Array.isArray(vault.projects)) out.projects = deepClone(vault.projects);
+    if (Array.isArray(vault.templates)) out.templates = deepClone(vault.templates);
+    if (vault.aboutOverride && typeof vault.aboutOverride === 'object') {
+      out.about = Object.assign({}, out.about || {}, deepClone(vault.aboutOverride));
+    }
+    if (vault.contactOverride && typeof vault.contactOverride === 'object') {
+      out.contact = Object.assign({}, out.contact || {}, deepClone(vault.contactOverride));
+    }
+    if (vault.vaultUpdatedAt) out.vaultUpdatedAt = vault.vaultUpdatedAt;
+    return out;
+  }
+
   function loadData() {
-    var fallback = ensureTheme(deepClone(window.DEFAULT_PORTFOLIO_DATA || {}));
+    var baseRaw = mergeUserContentVault(window.DEFAULT_PORTFOLIO_DATA || {}, window.USER_PORTFOLIO_CONTENT || null);
+    var fallback = ensureTheme(deepClone(baseRaw));
+    if (!Array.isArray(fallback.templates)) fallback.templates = [];
     try {
       var raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return fallback;
       var saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return fallback;
-      // If a newer published data.js was deployed to GitHub Pages, prefer it over stale browser cache!
-      if (fallback.publishedAt) {
-        var pubTs = Date.parse(fallback.publishedAt) || 0;
-        var locTs = Math.max(Date.parse(saved.updatedAt || '') || 0, Date.parse(saved.publishedAt || '') || 0);
-        if (pubTs > locTs) {
-          try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback)); } catch (e2) {}
-          return fallback;
-        }
+      // If a newer published data.js OR portfolio-content/projects.js was deployed, prefer it over stale browser cache!
+      var pubTs = Math.max(Date.parse(fallback.publishedAt || '') || 0, Date.parse(fallback.vaultUpdatedAt || '') || 0);
+      var locTs = Math.max(Date.parse(saved.updatedAt || '') || 0, Date.parse(saved.publishedAt || '') || 0, Date.parse(saved.vaultUpdatedAt || '') || 0);
+      if (pubTs > locTs) {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback)); } catch (e2) {}
+        return fallback;
       }
       return migrateStalePortfolioLabels(ensureTheme(Object.assign({}, fallback, saved, {
         auth: Object.assign({}, fallback.auth, saved.auth || {}),
@@ -351,7 +366,8 @@
         about: Object.assign({}, fallback.about, saved.about || {}),
         contents: Object.assign({}, fallback.contents, saved.contents || {}),
         worksPage: Object.assign({}, fallback.worksPage, saved.worksPage || {}),
-        contact: Object.assign({}, fallback.contact, saved.contact || {})
+        contact: Object.assign({}, fallback.contact, saved.contact || {}),
+        templates: Array.isArray(saved.templates) ? saved.templates : (fallback.templates || [])
       })));
     } catch (e) {
       return fallback;
@@ -652,7 +668,7 @@
     }, 550);
   }
 
-  /* ---------- GitHub Config & Publish API ---------- */
+  /* ---------- GitHub Config & Overwrite-Safe Publish API ---------- */
   function loadGitHubConfig() {
     try {
       var raw = localStorage.getItem(GH_CONFIG_KEY);
@@ -665,24 +681,220 @@
   function saveGitHubConfig(cfg) { localStorage.setItem(GH_CONFIG_KEY, JSON.stringify(cfg)); }
   function clearGitHubConfig() { localStorage.removeItem(GH_CONFIG_KEY); }
 
-  async function publishToGitHub(data, commitMessage) {
-    var cfg = loadGitHubConfig();
+  function encodeRepoPath(p) {
+    return String(p || '')
+      .replace(/\\/g, '/')
+      .replace(/^\/+|\/+$/g, '')
+      .split('/')
+      .filter(Boolean)
+      .map(encodeURIComponent)
+      .join('/');
+  }
+
+  function arrayBufferToBase64(buffer) {
+    var bytes = new Uint8Array(buffer);
+    var chunkSize = 0x8000;
+    var binary = '';
+    for (var i = 0; i < bytes.length; i += chunkSize) {
+      var sub = bytes.subarray(i, i + chunkSize);
+      binary += String.fromCharCode.apply(null, sub);
+    }
+    return btoa(binary);
+  }
+
+  function ghErrorMessage(status, ctx) {
+    if (status === 401) return 'github token invalid or expired (401) — check your fine-grained PAT.';
+    if (status === 403) return 'github permission denied (403) — grant "Contents: Read and write" to this repo.';
+    if (status === 404) return 'github repo, branch, or path not found (404) during ' + ctx + '.';
+    return 'github ' + ctx + ' failed (' + status + ').';
+  }
+
+  async function uploadFileToGitHub(cfg, rawPath, base64Content, commitMessage) {
+    cfg = cfg || loadGitHubConfig();
     if (!cfg.owner || !cfg.repo || !cfg.token) {
       throw new Error('connect your github repo & token first in admin → security & github.');
     }
-    var filePath = (cfg.path || 'data.js').replace(/^\/+/, '');
-    var branch = cfg.branch || 'main';
-    var apiBase = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner) + '/' + encodeURIComponent(cfg.repo) + '/contents/' + filePath;
-    var headers = { Authorization: 'Bearer ' + cfg.token.trim(), Accept: 'application/vnd.github+json', 'Content-Type': 'application/json' };
-    var sha = null;
-    var getRes = await fetch(apiBase + '?ref=' + encodeURIComponent(branch), { headers: headers });
-    if (getRes.ok) sha = (await getRes.json()).sha || null;
-    else if (getRes.status !== 404) throw new Error('github lookup failed (' + getRes.status + ')');
-    var body = { message: commitMessage || 'Update portfolio via Master Studio', content: utf8ToBase64(buildDataJsSource(data)), branch: branch };
-    if (sha) body.sha = sha;
-    var putRes = await fetch(apiBase, { method: 'PUT', headers: headers, body: JSON.stringify(body) });
-    if (!putRes.ok) throw new Error('github publish failed (' + putRes.status + ')');
-    return await putRes.json();
+    var filePath = encodeRepoPath(rawPath);
+    if (!filePath) throw new Error('invalid file path for github upload.');
+    var branch = (cfg.branch || 'main').trim() || 'main';
+    var apiBase = 'https://api.github.com/repos/' + encodeURIComponent(cfg.owner.trim()) + '/' + encodeURIComponent(cfg.repo.trim()) + '/contents/' + filePath;
+    var headers = {
+      Authorization: 'Bearer ' + cfg.token.trim(),
+      Accept: 'application/vnd.github+json',
+      'Content-Type': 'application/json'
+    };
+
+    var maxAttempts = 3;
+    for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+      var sha = null;
+      // Always bypass browser/proxy cache so we never send a stale SHA (fixes 409 overwrite errors!)
+      var getUrl = apiBase + '?ref=' + encodeURIComponent(branch) + '&_t=' + Date.now() + '_' + attempt;
+      var getRes = await fetch(getUrl, { method: 'GET', headers: headers, cache: 'no-store' });
+      if (getRes.ok) {
+        var meta = await getRes.json();
+        sha = meta && meta.sha ? meta.sha : null;
+      } else if (getRes.status !== 404) {
+        throw new Error(ghErrorMessage(getRes.status, 'lookup'));
+      }
+
+      var body = {
+        message: commitMessage || ('Update ' + rawPath + ' via Master Studio'),
+        content: base64Content,
+        branch: branch
+      };
+      if (sha) body.sha = sha;
+
+      var putRes = await fetch(apiBase, {
+        method: 'PUT',
+        headers: headers,
+        cache: 'no-store',
+        body: JSON.stringify(body)
+      });
+
+      if (putRes.ok) {
+        var out = await putRes.json();
+        out._action = sha ? 'updated' : 'created';
+        return out;
+      }
+      // Retry cleanly on SHA mismatch / conflict (409 or 422) after fetching newest SHA
+      if ((putRes.status === 409 || putRes.status === 422) && attempt < maxAttempts) {
+        await new Promise(function (r) { setTimeout(r, 350 * attempt); });
+        continue;
+      }
+      throw new Error(ghErrorMessage(putRes.status, 'upload'));
+    }
+  }
+
+  async function publishToGitHub(data, commitMessage) {
+    var cfg = loadGitHubConfig();
+    var targetPath = (cfg.path || 'data.js').replace(/^\/+/, '');
+    var stamp = new Date().toISOString();
+    var payload = deepClone(data || loadData());
+    payload.schemaVersion = 2;
+    payload.publishedAt = stamp;
+    payload.updatedAt = stamp;
+    var source = '/* dockfolio studio — exported portfolio data */\nwindow.DEFAULT_PORTFOLIO_DATA = ' + JSON.stringify(payload, null, 2) + ';\n';
+    var res = await uploadFileToGitHub(cfg, targetPath, utf8ToBase64(source), commitMessage || 'Update portfolio via Master Studio');
+    // Keep local browser cache aligned with what was just committed so reloads never show stale state
+    try {
+      window.DEFAULT_PORTFOLIO_DATA = deepClone(payload);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+    } catch (e) {}
+    return res;
+  }
+
+  function getRepoBaseDir(cfg) {
+    var p = String((cfg && cfg.path) || 'data.js').replace(/\\/g, '/').replace(/^\/+/, '');
+    var idx = p.lastIndexOf('/');
+    return idx === -1 ? '' : p.slice(0, idx).replace(/^\/+|\/+$/g, '');
+  }
+
+  function buildUserContentJsSource(data) {
+    var src = data || loadData();
+    var vault = {
+      schemaVersion: 1,
+      vaultUpdatedAt: new Date().toISOString(),
+      projects: Array.isArray(src.projects) ? deepClone(src.projects) : [],
+      templates: Array.isArray(src.templates) ? deepClone(src.templates) : [],
+      aboutOverride: null,
+      contactOverride: null
+    };
+    return (
+      '/* dockfolio studio — separate user content vault (portfolio-content/projects.js) */\n' +
+      '/* Keep portfolio-content/ untouched when updating site code files! */\n' +
+      'window.USER_PORTFOLIO_CONTENT = ' + JSON.stringify(vault, null, 2) + ';\n'
+    );
+  }
+
+  async function downloadProjectsVaultJs(data) {
+    var source = buildUserContentJsSource(data);
+    if (window.showSaveFilePicker) {
+      try {
+        var handle = await window.showSaveFilePicker({ suggestedName: 'projects.js', types: [{ description: 'JavaScript File', accept: { 'text/javascript': ['.js'] } }] });
+        var writable = await handle.createWritable();
+        await writable.write(source);
+        await writable.close();
+        showToast('projects.js saved into vault ✓');
+        return;
+      } catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    triggerDownload(source, 'projects.js', 'text/javascript;charset=utf-8');
+    showToast('downloaded projects.js — place inside portfolio-content/ ✓');
+  }
+
+  async function publishProjectsVaultToGitHub(data, commitMessage) {
+    var cfg = loadGitHubConfig();
+    var baseDir = getRepoBaseDir(cfg);
+    var vaultPath = (baseDir ? baseDir + '/' : '') + 'portfolio-content/projects.js';
+    var stamp = new Date().toISOString();
+    var src = deepClone(data || loadData());
+    src.vaultUpdatedAt = stamp;
+    var vaultObj = {
+      schemaVersion: 1,
+      vaultUpdatedAt: stamp,
+      projects: Array.isArray(src.projects) ? deepClone(src.projects) : [],
+      templates: Array.isArray(src.templates) ? deepClone(src.templates) : [],
+      aboutOverride: null,
+      contactOverride: null
+    };
+    var source =
+      '/* dockfolio studio — separate user content vault (portfolio-content/projects.js) */\n' +
+      '/* Keep portfolio-content/ untouched when updating site code files! */\n' +
+      'window.USER_PORTFOLIO_CONTENT = ' + JSON.stringify(vaultObj, null, 2) + ';\n';
+    var res = await uploadFileToGitHub(cfg, vaultPath, utf8ToBase64(source), commitMessage || 'Rewrite portfolio-content/projects.js via Master Studio');
+    try {
+      window.USER_PORTFOLIO_CONTENT = deepClone(vaultObj);
+      src.updatedAt = stamp;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(src));
+    } catch (e) {}
+    return res;
+  }
+
+  function extractAssignedJson(text, marker) {
+    var idx = text.indexOf(marker);
+    if (idx === -1) return null;
+    var eqIdx = text.indexOf('=', idx);
+    if (eqIdx === -1) return null;
+    var startBrace = text.indexOf('{', eqIdx);
+    var endBrace = text.lastIndexOf('}');
+    if (startBrace === -1 || endBrace <= startBrace) return null;
+    return JSON.parse(text.slice(startBrace, endBrace + 1));
+  }
+
+  /* ---------- Live Data + Vault Freshness Sync (Defeats GitHub Pages 10-min CDN cache!) ---------- */
+  async function syncLiveDataFreshness(force) {
+    if (!location || (location.protocol !== 'http:' && location.protocol !== 'https:')) return false;
+    if (!force && isUnlocked() && isLiveEditOn()) return false;
+    try {
+      var tsNow = Date.now();
+      var baseRes = await fetch('data.js?t=' + tsNow, { cache: 'no-store' });
+      var remoteData = baseRes.ok ? extractAssignedJson(await baseRes.text(), 'window.DEFAULT_PORTFOLIO_DATA') : null;
+      var vaultRes = await fetch('portfolio-content/projects.js?t=' + tsNow, { cache: 'no-store' }).catch(function () { return null; });
+      var remoteVault = (vaultRes && vaultRes.ok) ? extractAssignedJson(await vaultRes.text(), 'window.USER_PORTFOLIO_CONTENT') : null;
+      if (!remoteData && !remoteVault) return false;
+      var remoteTs = Math.max(
+        Date.parse((remoteData && remoteData.publishedAt) || '') || 0,
+        Date.parse((remoteVault && remoteVault.vaultUpdatedAt) || '') || 0
+      );
+      var cur = loadData();
+      var localTs = Math.max(
+        Date.parse(cur.updatedAt || '') || 0,
+        Date.parse(cur.publishedAt || '') || 0,
+        Date.parse(cur.vaultUpdatedAt || '') || 0
+      );
+      if (force || (remoteTs > localTs)) {
+        if (remoteData) window.DEFAULT_PORTFOLIO_DATA = remoteData;
+        if (remoteVault) window.USER_PORTFOLIO_CONTENT = remoteVault;
+        var merged = ensureTheme(mergeUserContentVault(window.DEFAULT_PORTFOLIO_DATA || {}, window.USER_PORTFOLIO_CONTENT || null));
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(merged)); } catch (e) {}
+        if (currentPage() !== 'admin') rerenderCurrentPage();
+        else applyTheme(merged);
+        return true;
+      }
+      return false;
+    } catch (e) {
+      return false;
+    }
   }
 
   /* ---------- Auth Layer ---------- */
@@ -1969,8 +2181,6 @@
       try {
         var latest = loadData();
         await publishToGitHub(latest, 'Publish updates from Master Dock');
-        latest.publishedAt = new Date().toISOString();
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(latest));
         showToast('published to github — all devices update in ~30s ✓');
       } catch (err) { showToast(err.message); }
       finally { renderMasterDock(); }
@@ -4390,7 +4600,10 @@
     }
   });
 
-  document.addEventListener('DOMContentLoaded', rerenderCurrentPage);
+  document.addEventListener('DOMContentLoaded', function () {
+    rerenderCurrentPage();
+    setTimeout(function () { syncLiveDataFreshness(false); }, 600);
+  });
 
   /* Persistent IndexedDB Music Store (shared between Home & Master Studio!) */
   var MUSIC_DB = 'dockfolio_music_v1', MUSIC_STORE = 'tracks';
@@ -4464,6 +4677,12 @@
     downloadDataJs: downloadDataJs, downloadJsonBackup: downloadJsonBackup,
     loadGitHubConfig: loadGitHubConfig, saveGitHubConfig: saveGitHubConfig,
     clearGitHubConfig: clearGitHubConfig, publishToGitHub: publishToGitHub,
+    uploadFileToGitHub: uploadFileToGitHub, syncLiveDataFreshness: syncLiveDataFreshness,
+    arrayBufferToBase64: arrayBufferToBase64, getRepoBaseDir: getRepoBaseDir,
+    buildUserContentJsSource: buildUserContentJsSource,
+    downloadProjectsVaultJs: downloadProjectsVaultJs,
+    publishProjectsVaultToGitHub: publishProjectsVaultToGitHub,
+    triggerDownload: triggerDownload,
     pickAndCompressImage: pickAndCompressImage, showToast: showToast,
     renderChrome: renderChrome, escapeHtml: escapeHtml, slugify: slugify,
     duplicateInArray: duplicateInArray, moveInArray: moveInArray,
