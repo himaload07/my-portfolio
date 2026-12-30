@@ -470,6 +470,10 @@
           '    <div class="field"><label>work badge name</label><input data-pf="name" data-idx="' + i + '" value="' + esc(p.name) + '" /></div>' +
           '    <div class="field"><label>category tab</label><select data-pf="category" data-idx="' + i + '">' + catOpts + '</select></div>' +
           '    <div class="field"><label>showcase template</label><select data-pf="showcaseTemplate" data-idx="' + i + '"><option value="behance"' + ((!p.showcaseTemplate || p.showcaseTemplate === 'behance') ? ' selected' : '') + '>Behance Stack</option><option value="fan"' + (p.showcaseTemplate === 'fan' ? ' selected' : '') + '>3D Fan Gallery</option><option value="marquee"' + (p.showcaseTemplate === 'marquee' ? ' selected' : '') + '>Dual Marquee</option><option value="masonry"' + (p.showcaseTemplate === 'masonry' ? ' selected' : '') + '>Masonry Grid</option></select></div>' +
+          '    <div class="field"><label>video / frame aspect ratio</label><select data-pf="aspectRatio" data-idx="' + i + '">' +
+          [['16:9', '16:9 — Horizontal (YouTube / Landscape)'], ['9:16', '9:16 — Vertical Reel / Shorts'], ['4:5', '4:5 — Instagram Portrait'], ['1:1', '1:1 — Square'], ['4:3', '4:3 — Classic Editorial'], ['21:9', '21:9 — Cinematic Ultrawide'], ['auto', 'Auto / Natural Ratio']].map(function (ar) {
+            return '<option value="' + ar[0] + '"' + ((p.aspectRatio || '16:9') === ar[0] ? ' selected' : '') + '>' + ar[1] + '</option>';
+          }).join('') + '</select></div>' +
           '    <div class="field"><label>url slug</label><input data-pf="slug" data-idx="' + i + '" value="' + esc(p.slug) + '" /></div>' +
           '    <div class="field"><label>window filename</label><input data-pf="filename" data-idx="' + i + '" value="' + esc(p.filename) + '" /></div>' +
           '    <div class="field"><label>tags (comma separated)</label><input data-pf="tags" data-idx="' + i + '" value="' + esc((p.tags || []).join(', ')) + '" /></div>' +
@@ -477,9 +481,11 @@
           '    <div class="field"><label>role</label><input data-pf="role" data-idx="' + i + '" value="' + esc(p.role) + '" /></div>' +
           '    <div class="field"><label>year</label><input data-pf="year" data-idx="' + i + '" value="' + esc(p.year) + '" /></div>' +
           '    <div class="field"><label>headline / tagline</label><input data-pf="tagline" data-idx="' + i + '" value="' + esc(p.tagline) + '" /></div>' +
-          '    <div class="field"><label>video url (youtube / vimeo / .mp4 — optional)</label><input data-pf="videoUrl" data-idx="' + i + '" value="' + esc(p.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=..." /></div>' +
-          '    <div class="field"><label>behance link (shows "show in behance ↗")</label><input data-pf="behanceUrl" data-idx="' + i + '" value="' + esc(p.behanceUrl || '') + '" placeholder="https://www.behance.net/gallery/..." /></div>' +
+          '    <div class="field"><label>video url (youtube / vimeo / .mp4 / local)</label><div style="display:flex;gap:6px;align-items:center;"><input data-pf="videoUrl" data-idx="' + i + '" value="' + esc(p.videoUrl || '') + '" placeholder="https://youtube.com/... or local device video" style="flex:1;" /><button type="button" class="pill-btn secondary small" data-action="local-hero-vid" data-idx="' + i + '" title="Pick video directly from your device (works offline too!)">↑ device</button></div></div>' +
+          '    <div class="field"><label>behance link or embed url (auto-converts to live embed!)</label><input data-pf="behanceUrl" data-idx="' + i + '" value="' + esc(p.behanceUrl || '') + '" placeholder="https://www.behance.net/gallery/123456/... or /embed/project/..." /></div>' +
+          '    <div class="field"><label>PDF deck / brand book (carousel &amp; scroll preview)</label><div style="display:flex;gap:6px;align-items:center;"><input data-pf="pdfUrl" data-idx="' + i + '" value="' + esc(p.pdfUrl || '') + '" placeholder="portfolio-content/docs/deck.pdf or URL" style="flex:1;" /><button type="button" class="pill-btn secondary small" data-action="upload-pdf" data-idx="' + i + '">↑ pdf</button></div></div>' +
           '  </div>' +
+          '  <div class="field" style="margin-top:10px;"><label>copy embed code (paste Behance / Figma / Canva / Drive &lt;iframe&gt; code — renders live inside project!)</label><textarea data-pf="embedCode" data-idx="' + i + '" style="min-height:58px;font-family:ui-monospace,monospace;font-size:12px;" placeholder="&lt;iframe src=&quot;https://www.behance.net/embed/project/12345678?ilo0=1&quot; ...&gt;&lt;/iframe&gt;">' + esc(p.embedCode || '') + '</textarea></div>' +
           '  <div class="field" style="margin-top:10px;"><label>short summary</label><textarea data-pf="summary" data-idx="' + i + '" style="min-height:68px;">' + esc(p.summary) + '</textarea></div>' +
           '  <div class="admin-grid-2" style="margin-top:10px;">' +
           '    <div class="field"><label>the brief</label><textarea data-pf="story.brief" data-idx="' + i + '" style="min-height:74px;">' + esc((p.story || {}).brief) + '</textarea></div>' +
@@ -524,6 +530,29 @@
       '  </div>' +
       '</div>' +
       '<div class="admin-card" style="margin-bottom:14px;">' +
+      '  <div class="admin-card-head"><h3>work page showcase template (master control only)</h3></div>' +
+      '  <p style="font-size:12.5px;color:var(--muted);margin:0 0 10px;">visitors see a clean finished showcase — switch your global <code>work.html</code> layout exclusively here (all themed in Deep Navy &amp; Amber Orange).</p>' +
+      '  <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">' +
+      '    <select id="adm-work-layout-sel" style="min-width:260px;padding:8px 12px;border-radius:10px;border:1px solid var(--line-strong);background:#fff;font-weight:700;">' +
+      (function () {
+        var curL = (data.site && data.site.theme && data.site.theme.workLayout) || 'hybrid';
+        var opts = [
+          ['hybrid', 'Featured Hybrid (#ch-01 3D Fan + #ch-04 Marquee + Grid)'],
+          ['fan', '3D Curved Card Fan (#ch-01)'],
+          ['marquee', 'Dual-Row Infinite Marquee (#ch-04)'],
+          ['jitter', 'Jitter Swiss 3:2 Grid'],
+          ['masonry', 'Masonry Multi-Media Grid'],
+          ['carousel', 'Full-Width Reel Carousel'],
+          ['stack', 'Classic Case-Study Windows']
+        ];
+        return opts.map(function (o) { return '<option value="' + o[0] + '"' + (curL === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+      })() +
+      '    </select>' +
+      '    <button type="button" class="pill-btn primary small" id="adm-save-work-layout">apply layout</button>' +
+      '    <a class="pill-btn secondary small" href="work.html" target="_blank">preview work.html ↗</a>' +
+      '  </div>' +
+      '</div>' +
+      '<div class="admin-card" style="margin-bottom:14px;">' +
       '  <div class="admin-card-head"><h3>work category tabs (' + cats.length + ')</h3></div>' +
       '  <div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;">' +
       cats.map(function (c, ci) {
@@ -541,6 +570,19 @@
       '</div>' +
       (cards || '<p style="color:var(--muted);">no works yet.</p>');
 
+    var saveWlBtn = document.getElementById('adm-save-work-layout');
+    if (saveWlBtn) {
+      saveWlBtn.onclick = function () {
+        var sel = document.getElementById('adm-work-layout-sel');
+        var val = sel ? sel.value : 'hybrid';
+        var latest = DS.loadData();
+        latest.site = latest.site || {};
+        latest.site.theme = latest.site.theme || {};
+        latest.site.theme.workLayout = val;
+        DS.saveData(latest);
+        DS.showToast('work page template set to "' + val + '" ✓ (publish data.js to update live!)');
+      };
+    }
     var admAddCat = document.getElementById('adm-add-cat-btn');
     if (admAddCat) {
       admAddCat.onclick = function () {
@@ -691,6 +733,60 @@
             DS.showToast((kind === 'video' ? 'video' : kind === 'gif' ? 'GIF' : 'image') + ' added ✓');
             renderAdmin();
           });
+        } else if (action === 'upload-pdf') {
+          var pPicker = document.createElement('input');
+          pPicker.type = 'file';
+          pPicker.accept = 'application/pdf,.pdf';
+          pPicker.onchange = async function () {
+            var pFile = pPicker.files && pPicker.files[0];
+            if (!pFile) return;
+            var cfgP = DS.loadGitHubConfig();
+            if (cfgP.owner && cfgP.repo && cfgP.token && pFile.size <= 25 * 1024 * 1024) {
+              var safeP = pFile.name.replace(/[^A-Za-z0-9._-]+/g, '-');
+              var baseP = DS.getRepoBaseDir(cfgP);
+              var relP = 'portfolio-content/docs/' + safeP;
+              try {
+                btn.disabled = true; btn.textContent = '...';
+                var bufP = await pFile.arrayBuffer();
+                await DS.uploadFileToGitHub(cfgP, (baseP ? baseP + '/' : '') + relP, DS.arrayBufferToBase64(bufP), 'Upload PDF ' + safeP);
+                item.pdfUrl = relP;
+                DS.saveData(latest);
+                await DS.publishProjectsVaultToGitHub(latest, 'Link PDF ' + relP);
+                DS.showToast('PDF uploaded & linked (' + relP + ') ✓');
+                renderAdmin();
+                return;
+              } catch (err) {
+                DS.showToast('GitHub upload failed, saving locally: ' + err.message);
+              } finally { btn.disabled = false; btn.textContent = '↑ pdf'; }
+            }
+            try {
+              var recP = await DS.saveLocalPdf(pFile);
+              item.pdfUrl = 'local-pdf://' + recP.id;
+              DS.saveData(latest);
+              DS.showToast('PDF saved locally for preview ✓');
+              renderAdmin();
+            } catch (e2) { DS.showToast(e2.message || 'Could not load PDF'); }
+          };
+          pPicker.click();
+        } else if (action === 'local-hero-vid') {
+          var vPicker = document.createElement('input');
+          vPicker.type = 'file';
+          vPicker.accept = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+          vPicker.onchange = async function () {
+            var vFile = vPicker.files && vPicker.files[0];
+            if (!vFile) return;
+            try {
+              var rec = await DS.saveLocalVideo(vFile);
+              item.videoUrl = 'local-vid://' + rec.id;
+              item.filename = vFile.name;
+              DS.saveData(latest);
+              DS.showToast('local video attached (' + vFile.name + ') ✓');
+              renderAdmin();
+            } catch (err) {
+              DS.showToast('Video error: ' + (err && err.message ? err.message : 'try MP4/WebM/MOV'));
+            }
+          };
+          vPicker.click();
         } else if (action === 'gh-photo' || action === 'gh-video') {
           var isVideo = action === 'gh-video';
           var cfgM = DS.loadGitHubConfig();

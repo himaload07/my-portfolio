@@ -10,17 +10,7 @@
   var SESSION_EDIT_KEY = 'dockfolio_studio_live_edit';
 
   var THEME_PRESETS = {
-    himal: { name: 'himal brand', bg: '#f6f5f1', surface: '#ffffff', ink: '#1e293b', muted: '#64748b', accentBlue: '#0f2138', accentYellow: '#f2ac28' },
-    dockfolio: { name: 'dockfolio', bg: '#f3f3f1', surface: '#ffffff', ink: '#111111', muted: '#6b6b6b', accentBlue: '#2b7bf4', accentYellow: '#ffe266' },
-    warm: { name: 'warm cream', bg: '#f7f1e6', surface: '#fffdf9', ink: '#1f1b16', muted: '#6e655a', accentBlue: '#d96b27', accentYellow: '#ffd65c' },
-    lavender: { name: 'lavender', bg: '#f3f1fa', surface: '#ffffff', ink: '#191429', muted: '#6b6380', accentBlue: '#7c3aed', accentYellow: '#ffdf6b' },
-    forest: { name: 'sage calm', bg: '#eef3ef', surface: '#fbfdfb', ink: '#142119', muted: '#5a6e61', accentBlue: '#1f8a5b', accentYellow: '#f7e073' },
-    ocean: { name: 'ocean mist', bg: '#ecf4fa', surface: '#ffffff', ink: '#0f2233', muted: '#516c80', accentBlue: '#0284c7', accentYellow: '#fde047' },
-    rose: { name: 'rose paper', bg: '#faf0f2', surface: '#ffffff', ink: '#2a1218', muted: '#7a5a63', accentBlue: '#e11d48', accentYellow: '#fde68a' },
-    solar: { name: 'solar', bg: '#fdf6e3', surface: '#fffdf5', ink: '#2c2517', muted: '#6e634e', accentBlue: '#0f766e', accentYellow: '#fbbf24' },
-    midnight: { name: 'midnight', bg: '#111318', surface: '#1b1f27', ink: '#f4f4f6', muted: '#a1a7b5', accentBlue: '#4f8cff', accentYellow: '#ffe266' },
-    neon: { name: 'neon ink', bg: '#0c0d10', surface: '#151821', ink: '#f5f7fa', muted: '#9aa4b2', accentBlue: '#22c55e', accentYellow: '#f472b6' },
-    mono: { name: 'mono', bg: '#f4f4f4', surface: '#ffffff', ink: '#111111', muted: '#666666', accentBlue: '#111111', accentYellow: '#e5e5e5' }
+    himal: { name: 'himal brand', bg: '#f6f5f1', surface: '#ffffff', ink: '#0f2138', muted: '#516072', accentBlue: '#0f2138', accentYellow: '#f2ac28' }
   };
 
   var FONT_STACKS = {
@@ -51,10 +41,14 @@
   }
 
   var WORK_LAYOUTS = [
-    { id: 'stack', label: 'stack' },
+    { id: 'hybrid', label: 'sections' },
+    { id: 'fan', label: '3D fan' },
+    { id: 'marquee', label: 'marquee' },
+    { id: 'jitter', label: 'jitter grid' },
+    { id: 'masonry', label: 'masonry' },
     { id: 'carousel', label: 'carousel' },
-    { id: 'marquee', label: 'auto slide' },
-    { id: 'folder-grid', label: 'folders' }
+    { id: 'folder-grid', label: 'folders' },
+    { id: 'stack', label: 'stack' }
   ];
 
   var PAGE_ANIMS = [
@@ -237,7 +231,7 @@
 
   /* ---------- Data Layer ---------- */
   function ensureTheme(data) {
-    var defaults = { preset: 'dockfolio', bg: '#f3f3f1', surface: '#ffffff', ink: '#111111', muted: '#6b6b6b', accentBlue: '#2b7bf4', accentYellow: '#ffe266', fontFamily: 'sans', radius: 14, dotGrid: true, rainbowFooter: true };
+    var defaults = { preset: 'himal', bg: '#f6f5f1', surface: '#ffffff', ink: '#0f2138', muted: '#516072', accentBlue: '#0f2138', accentYellow: '#f2ac28', fontFamily: 'sans', radius: 14, dotGrid: true, rainbowFooter: false, footerBg: { mode: 'none' } };
     data.site = data.site || {};
     data.site.theme = Object.assign({}, defaults, {
       accentBlue: data.site.accentBlue || defaults.accentBlue,
@@ -321,6 +315,28 @@
     if (data.site && typeof data.site.heroSubtitle === 'string' && /<\/?(h[1-6]|div|p|section|article)\b/i.test(data.site.heroSubtitle)) {
       data.site.heroSubtitle = stripHtmlToText(data.site.heroSubtitle); changed = true;
     }
+    // Keep only user-requested themes: monsoon (rain), sankranti, navratri, diwali (and himal default)
+    if (data.site && data.site.theme) {
+      var removedPresets = ['dockfolio', 'warm', 'lavender', 'forest', 'ocean', 'rose', 'solar', 'midnight', 'neon', 'mono', 'eid', 'festive-night', 'night', 'halloween', 'snow', 'holi', 'ganeshotsav', 'dussehra', 'janmashtami', 'rakhi', 'shivratri', 'gudipadwa', 'ramnavami', 'sunny', 'christmas', 'autumn'];
+      var keepEff = ['none', 'rain', 'sankranti', 'navratri', 'diwali'];
+      var curPreset = String(data.site.theme.preset || '').toLowerCase();
+      if (keepEff.indexOf(String(data.site.theme.effect || 'none').toLowerCase()) === -1) {
+        data.site.theme.effect = 'none';
+        changed = true;
+      }
+      if (removedPresets.indexOf(curPreset) !== -1 || curPreset.indexOf('cp-') === 0 || String(data.site.theme.accentBlue || '').toLowerCase() === '#2b7bf4') {
+        data.site.theme.preset = 'himal';
+        data.site.theme.bg = '#f6f5f1';
+        data.site.theme.surface = '#ffffff';
+        data.site.theme.ink = '#0f2138';
+        data.site.theme.muted = '#516072';
+        data.site.theme.accentBlue = '#0f2138';
+        data.site.theme.accentYellow = '#f2ac28';
+        data.site.accentBlue = '#0f2138';
+        data.site.accentYellow = '#f2ac28';
+        changed = true;
+      }
+    }
     if (changed) {
       try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch (e) {}
     }
@@ -352,9 +368,10 @@
       var saved = JSON.parse(raw);
       if (!saved || typeof saved !== 'object') return fallback;
       // If a newer published data.js OR portfolio-content/projects.js was deployed, prefer it over stale browser cache!
+      // NEVER wipe the owner's edits while signed into Master Studio (isUnlocked)!
       var pubTs = Math.max(Date.parse(fallback.publishedAt || '') || 0, Date.parse(fallback.vaultUpdatedAt || '') || 0);
       var locTs = Math.max(Date.parse(saved.updatedAt || '') || 0, Date.parse(saved.publishedAt || '') || 0, Date.parse(saved.vaultUpdatedAt || '') || 0);
-      if (pubTs > locTs) {
+      if (!isUnlocked() && pubTs > locTs && pubTs <= Date.now() + 60000) {
         try { localStorage.setItem(STORAGE_KEY, JSON.stringify(fallback)); } catch (e2) {}
         return fallback;
       }
@@ -489,14 +506,14 @@
     ensureTheme(data);
     var t = data.site.theme;
     var root = document.documentElement;
-    root.style.setProperty('--bg', t.bg || '#f3f3f1');
+    root.style.setProperty('--bg', t.bg || '#f6f5f1');
     root.style.setProperty('--surface', t.surface || '#ffffff');
-    var isDark = (t.preset === 'midnight' || t.preset === 'neon' || t.preset === 'diwali' || t.preset === 'festive-night' || t.bg === '#111318' || t.bg === '#0c0d10' || t.bg === '#16111c' || t.bg === '#0f172a');
+    var isDark = (t.preset === 'diwali' || t.effect === 'diwali' || t.preset === 'shivratri' || t.effect === 'shivratri' || t.bg === '#181226' || t.bg === '#0f172a' || t.bg === '#111318' || t.bg === '#0c0d10' || t.bg === '#16111c');
     root.style.setProperty('--surface-soft', isDark ? 'rgba(255,255,255,0.08)' : '#f9f9f7');
-    root.style.setProperty('--ink', t.ink || '#111111');
-    root.style.setProperty('--muted', t.muted || '#6b6b6b');
-    root.style.setProperty('--blue', t.accentBlue || data.site.accentBlue || '#2b7bf4');
-    root.style.setProperty('--yellow', t.accentYellow || data.site.accentYellow || '#ffe266');
+    root.style.setProperty('--ink', t.ink || '#0f2138');
+    root.style.setProperty('--muted', t.muted || '#516072');
+    root.style.setProperty('--blue', t.accentBlue || data.site.accentBlue || '#0f2138');
+    root.style.setProperty('--yellow', t.accentYellow || data.site.accentYellow || '#f2ac28');
     root.style.setProperty('--radius-win', (t.radius != null ? t.radius : 14) + 'px');
     if (t.googleFont) {
       loadGoogleFont(t.googleFont);
@@ -515,15 +532,11 @@
 
   /* ---------- Live Interactive Weather & Festival Ambient Effects ---------- */
   var AMBIENT_THEMES = [
-    { id: 'none', label: 'none', icon: '○' },
-    { id: 'sunny', label: 'sunny', icon: '☀', palette: { bg: '#fffaf0', surface: '#ffffff', ink: '#1f1b14', muted: '#70634e', accentBlue: '#e67e22', accentYellow: '#ffd65c' } },
-    { id: 'rain', label: 'rain', icon: '🌧', palette: { bg: '#edf2f7', surface: '#ffffff', ink: '#13202e', muted: '#54687d', accentBlue: '#2563eb', accentYellow: '#fde047' } },
-    { id: 'snow', label: 'winter', icon: '❄', palette: { bg: '#f0f5fa', surface: '#ffffff', ink: '#132238', muted: '#5b6f86', accentBlue: '#0284c7', accentYellow: '#e0f2fe' } },
-    { id: 'autumn', label: 'autumn', icon: '🍂', palette: { bg: '#fbf3ea', surface: '#fffdf9', ink: '#2c1810', muted: '#7a5848', accentBlue: '#c2410c', accentYellow: '#fbbf24' } },
-    { id: 'diwali', label: 'diwali', icon: '🪔', palette: { bg: '#16111c', surface: '#221a2b', ink: '#fef3c7', muted: '#c4b5a0', accentBlue: '#f59e0b', accentYellow: '#fde047' } },
-    { id: 'holi', label: 'holi', icon: '🎨', palette: { bg: '#fff8fc', surface: '#ffffff', ink: '#1d1528', muted: '#6b5a78', accentBlue: '#ec4899', accentYellow: '#facc15' } },
-    { id: 'christmas', label: 'christmas', icon: '🎄', palette: { bg: '#f4f8f5', surface: '#ffffff', ink: '#13261b', muted: '#546b5d', accentBlue: '#dc2626', accentYellow: '#facc15' } },
-    { id: 'festive-night', label: 'eid / night', icon: '🌙', palette: { bg: '#0f172a', surface: '#1e293b', ink: '#f8fafc', muted: '#94a3b8', accentBlue: '#38bdf8', accentYellow: '#fcd34d' } }
+    { id: 'none', label: 'himal default', icon: '○', palette: { bg: '#f6f5f1', surface: '#ffffff', ink: '#0f2138', muted: '#516072', accentBlue: '#0f2138', accentYellow: '#f2ac28' } },
+    { id: 'rain', label: 'monsoon', icon: '🌧', palette: { bg: '#eef3f8', surface: '#ffffff', ink: '#0f2138', muted: '#4c5f73', accentBlue: '#0f2138', accentYellow: '#f2ac28' } },
+    { id: 'sankranti', label: 'sankranti', icon: '🪁', palette: { bg: '#eef6fc', surface: '#ffffff', ink: '#0f2138', muted: '#455a70', accentBlue: '#0284c7', accentYellow: '#f2ac28' } },
+    { id: 'navratri', label: 'navratri', icon: '🔱', palette: { bg: '#fdf4f2', surface: '#ffffff', ink: '#0f2138', muted: '#5c4b4b', accentBlue: '#b91c1c', accentYellow: '#f2ac28' } },
+    { id: 'diwali', label: 'diwali', icon: '🪔', palette: { bg: '#181226', surface: '#251c38', ink: '#fff8e1', muted: '#e5d5b7', accentBlue: '#f2ac28', accentYellow: '#f2ac28' } }
   ];
 
   var fxRafId = null;
@@ -559,6 +572,23 @@
       bar.innerHTML = bulbs;
       document.body.appendChild(bar);
     }
+    if (eff === 'ganeshotsav' || eff === 'navratri' || eff === 'dussehra' || eff === 'ramnavami' || eff === 'gudipadwa' || eff === 'rakhi') {
+      var toran = document.createElement('div');
+      toran.id = 'ds-fest-lights'; toran.className = 'fx-toran-bar';
+      var units = '';
+      var isGan = eff === 'ganeshotsav';
+      for (var ti = 0; ti < 12; ti++) {
+        var fc = isGan ? (ti % 2 === 0 ? '#f97316' : '#facc15') : (ti % 2 === 0 ? '#dc2626' : '#f59e0b');
+        units += '<span class="fx-toran-drop"><i class="fx-leaf"></i><b class="fx-marigold" style="background:' + fc + ';"></b>' + (isGan ? '<u class="fx-bell"></u>' : '') + '</span>';
+      }
+      toran.innerHTML = '<div class="fx-toran-string"></div>' + units;
+      document.body.appendChild(toran);
+    }
+    if (eff === 'shivratri') {
+      var moon = document.createElement('div');
+      moon.id = 'ds-sun-glow'; moon.className = 'fx-moon-crescent';
+      document.body.appendChild(moon);
+    }
 
     var canvas = document.createElement('canvas');
     canvas.id = 'ds-ambient-fx';
@@ -568,19 +598,21 @@
     resize();
     window.addEventListener('resize', resize);
 
-    var count = eff === 'rain' ? 95 : (eff === 'snow' || eff === 'christmas' ? 65 : 36);
+    var count = eff === 'rain' ? 95 : (eff === 'snow' || eff === 'christmas' ? 65 : (eff === 'sankranti' ? 18 : 34));
     var holiColors = ['#ec4899', '#facc15', '#06b6d4', '#a855f7', '#fb923c', '#22c55e'];
     var autumnColors = ['#ea580c', '#f59e0b', '#b45309', '#dc2626'];
+    var petalColors = ['#f97316', '#f59e0b', '#dc2626', '#fbbf24'];
+    var kiteColors = ['#f2ac28', '#ef4444', '#0284c7', '#16a34a', '#9333ea'];
     var parts = [];
     for (var i = 0; i < count; i++) {
       parts.push({
         x: Math.random() * canvas.width,
         y: Math.random() * canvas.height,
-        r: eff === 'holi' ? 4 + Math.random() * 7 : (eff === 'autumn' ? 5 + Math.random() * 5 : 1.5 + Math.random() * 3.5),
-        vx: eff === 'rain' ? -2.2 : (Math.random() - 0.5) * 0.9,
-        vy: eff === 'rain' ? 9 + Math.random() * 7 : (eff === 'diwali' || eff === 'holi' || eff === 'sunny' ? -(0.3 + Math.random() * 0.7) : 0.7 + Math.random() * 1.4),
+        r: eff === 'sankranti' ? 8 + Math.random() * 8 : (eff === 'holi' ? 4 + Math.random() * 7 : (eff === 'autumn' || eff === 'navratri' || eff === 'ganeshotsav' || eff === 'dussehra' || eff === 'ramnavami' || eff === 'rakhi' ? 4.5 + Math.random() * 4.5 : 1.5 + Math.random() * 3.5)),
+        vx: eff === 'rain' ? -2.2 : (eff === 'sankranti' ? 0.65 + Math.random() * 0.55 : (Math.random() - 0.5) * 0.9),
+        vy: eff === 'rain' ? 9 + Math.random() * 7 : (eff === 'diwali' || eff === 'holi' || eff === 'sunny' || eff === 'sankranti' ? -(0.3 + Math.random() * 0.65) : 0.55 + Math.random() * 1.15),
         a: Math.random() * 6.28,
-        color: eff === 'holi' ? holiColors[i % holiColors.length] : (eff === 'autumn' ? autumnColors[i % autumnColors.length] : '#fff')
+        color: eff === 'holi' ? holiColors[i % holiColors.length] : (eff === 'autumn' ? autumnColors[i % autumnColors.length] : (eff === 'sankranti' ? kiteColors[i % kiteColors.length] : (eff === 'navratri' || eff === 'ganeshotsav' || eff === 'dussehra' || eff === 'ramnavami' || eff === 'rakhi' || eff === 'gudipadwa' ? petalColors[i % petalColors.length] : '#fff')))
       });
     }
 
@@ -616,11 +648,23 @@
           ctx.globalAlpha = 0.28;
           ctx.fillStyle = p.color;
           ctx.beginPath(); ctx.arc(p.x, p.y, p.r, 0, 6.28); ctx.fill();
-        } else if (eff === 'autumn') {
+        } else if (eff === 'autumn' || eff === 'navratri' || eff === 'ganeshotsav' || eff === 'dussehra' || eff === 'ramnavami' || eff === 'rakhi' || eff === 'gudipadwa') {
           ctx.translate(p.x, p.y); ctx.rotate(p.a);
-          ctx.globalAlpha = 0.72;
+          ctx.globalAlpha = 0.58;
           ctx.fillStyle = p.color;
-          ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * 0.5, 0, 0, 6.28); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(0, 0, p.r, p.r * 0.52, 0, 0, 6.28); ctx.fill();
+        } else if (eff === 'sankranti') {
+          ctx.translate(p.x, p.y); ctx.rotate(Math.sin(p.a) * 0.25);
+          ctx.globalAlpha = 0.55;
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.moveTo(0, -p.r); ctx.lineTo(p.r * 0.78, 0); ctx.lineTo(0, p.r); ctx.lineTo(-p.r * 0.78, 0); ctx.closePath(); ctx.fill();
+          ctx.strokeStyle = 'rgba(15,33,56,0.35)'; ctx.lineWidth = 1;
+          ctx.beginPath(); ctx.moveTo(0, p.r); ctx.quadraticCurveTo(p.r * 0.5, p.r * 1.5, -p.r * 0.3, p.r * 2.1); ctx.stroke();
+        } else if (eff === 'janmashtami' || eff === 'shivratri') {
+          ctx.fillStyle = eff === 'shivratri'
+            ? 'rgba(191, 219, 254, ' + (0.28 + 0.6 * Math.abs(Math.sin(p.a))) + ')'
+            : 'rgba(242, 172, 40, ' + (0.28 + 0.55 * Math.abs(Math.sin(p.a))) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 0.85, 0, 6.28); ctx.fill();
         }
         ctx.restore();
       }
@@ -868,7 +912,7 @@
   /* ---------- Live Data + Vault Freshness Sync (Defeats GitHub Pages 10-min CDN cache!) ---------- */
   async function syncLiveDataFreshness(force) {
     if (!location || (location.protocol !== 'http:' && location.protocol !== 'https:')) return false;
-    if (!force && isUnlocked() && isLiveEditOn()) return false;
+    if (!force && isUnlocked()) return false;
     try {
       var tsNow = Date.now();
       var remoteData = null;
@@ -1325,26 +1369,16 @@
   function populateCustomizeDrawer() {
     var drawer = document.getElementById('ds-customize-drawer');
     if (!drawer) return;
+    var _prevBody = drawer.querySelector('.drawer-body');
+    var _savedDrScroll = _prevBody ? _prevBody.scrollTop : 0;
     var data = loadData(), t = data.site.theme;
-    var presetBtns = Object.keys(THEME_PRESETS).map(function (key) {
-      var p = THEME_PRESETS[key];
-      return '<button type="button" class="preset-btn ' + (t.preset === key ? 'active' : '') + '" data-preset="' + key + '">' +
-        '<span class="preset-dots"><span style="background:' + p.bg + ';"></span><span style="background:' + p.accentBlue + ';"></span><span style="background:' + p.accentYellow + ';"></span></span>' +
-        escapeHtml(p.name) + '</button>';
-    }).join('');
-    var customPresets = Array.isArray(data.site.customPresets) ? data.site.customPresets : [];
-    var customPresetBtns = customPresets.map(function (cp, ci) {
-      var key = 'cp-' + (cp.id || ci);
-      return '<div class="preset-btn-wrap">' +
-        '<button type="button" class="preset-btn ' + (t.preset === key ? 'active' : '') + '" data-cpreset="' + ci + '">' +
-        '<span class="preset-dots"><span style="background:' + escapeHtml(cp.bg) + ';"></span><span style="background:' + escapeHtml(cp.accentBlue) + ';"></span><span style="background:' + escapeHtml(cp.accentYellow) + ';"></span></span>' +
-        escapeHtml(cp.name) + '</button>' +
-        '<button type="button" class="preset-del-x" data-cpreset-del="' + ci + '" title="Delete preset">×</button>' +
-        '</div>';
-    }).join('');
     var fontBtns = Object.keys(FONT_STACKS).map(function (fk) {
       return '<button type="button" class="font-btn ' + (t.fontFamily === fk ? 'active' : '') + '" data-font="' + fk + '" style="font-family:' + FONT_STACKS[fk] + ';">' + fk + '</button>';
     }).join('');
+    requestAnimationFrame(function () {
+      var _nb = drawer.querySelector('.drawer-body');
+      if (_nb && _savedDrScroll > 0) _nb.scrollTop = _savedDrScroll;
+    });
 
     drawer.innerHTML =
       '<div class="drawer-head"><strong>🎨 customize look &amp; layout</strong><button type="button" class="chip-btn light" id="drawer-close">×</button></div>' +
@@ -1361,43 +1395,33 @@
           '</div>'
         : '') +
       '  </div>' +
-      '  <div class="drawer-group"><label>weather &amp; festival themes (live fx)</label>' +
+      '  <div class="drawer-group"><label>seasons &amp; festivals (4 + default)</label>' +
       '    <div class="fx-grid">' + AMBIENT_THEMES.map(function (am) {
         return '<button type="button" class="fx-btn ' + ((t.effect || 'none') === am.id ? 'active' : '') + '" data-effect="' + am.id + '"><span>' + am.icon + '</span><span>' + escapeHtml(am.label) + '</span></button>';
       }).join('') + '</div>' +
-      '    <label class="toggle-row" style="text-transform:none;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;"><span>also switch colors to match</span><input type="checkbox" id="drawer-fx-colors" checked /></label>' +
+      '    <label class="toggle-row" style="text-transform:none;font-size:12px;font-weight:500;color:var(--muted);margin-top:4px;"><span>also change brand colors</span><input type="checkbox" id="drawer-fx-colors" /></label>' +
       '  </div>' +
-      '  <div class="drawer-group"><label>one-click color themes</label><div class="preset-grid">' + presetBtns + customPresetBtns + '</div></div>' +
-      '  <div class="drawer-group"><label>custom colors (1-click or pick)</label>' +
-      '    <div class="quick-swatch-row">' +
-      ['#2b7bf4', '#7c3aed', '#e11d48', '#d96b27', '#1f8a5b', '#0ea5e9', '#111111'].map(function (c) {
-        return '<button type="button" class="quick-swatch ' + (t.accentBlue === c ? 'active' : '') + '" data-qaccent="' + c + '" style="background:' + c + ';" title="Accent ' + c + '"></button>';
-      }).join('') +
-      '    </div>' +
-      '    <div class="quick-swatch-row" style="margin-bottom:8px;">' +
-      ['#f3f3f1', '#ffffff', '#f7f1e6', '#f3f1fa', '#eef3ef', '#edf4ff', '#111318'].map(function (c) {
-        return '<button type="button" class="quick-swatch ' + (t.bg === c ? 'active' : '') + '" data-qbg="' + c + '" style="background:' + c + ';" title="Background ' + c + '"></button>';
-      }).join('') +
-      '    </div>' +
+      '  <div class="drawer-group"><label>himal brand color (locked default)</label>' +
+      '    <button type="button" class="preset-btn ' + ((t.preset || 'himal') === 'himal' ? 'active' : '') + '" data-preset="himal" style="width:100%;justify-content:center;">' +
+      '      <span class="preset-dots"><span style="background:#f6f5f1;"></span><span style="background:#0f2138;"></span><span style="background:#f2ac28;"></span></span>' +
+      '      himal brand (#0f2138 · #f2ac28)' +
+      '    </button>' +
+      '  </div>' +
+      '  <div class="drawer-group"><label>text &amp; frame colors only</label>' +
       '    <div class="color-row">' +
       [
-        { key: 'bg', label: 'background' },
-        { key: 'surface', label: 'cards' },
         { key: 'ink', label: 'text' },
-        { key: 'accentBlue', label: 'accent' },
-        { key: 'accentYellow', label: 'highlight' },
-        { key: 'muted', label: 'muted' }
+        { key: 'muted', label: 'muted text' },
+        { key: 'surface', label: 'card frame' },
+        { key: 'accentBlue', label: 'navy / accent' },
+        { key: 'accentYellow', label: 'amber highlight' }
       ].map(function (c) {
-        var val = t[c.key] || '#111111';
+        var val = t[c.key] || '#0f2138';
         return '<div class="color-chip-hex"><span>' + c.label + '</span><div class="color-chip-hex-row">' +
           '<input type="color" data-tcolor="' + c.key + '" value="' + escapeHtml(val) + '"/>' +
           '<input type="text" class="color-hex-input" data-thex="' + c.key + '" value="' + escapeHtml(val) + '" maxlength="7" placeholder="#000000"/>' +
           '</div></div>';
       }).join('') +
-      '    </div>' +
-      '    <div class="save-preset-row">' +
-      '      <input type="text" id="drawer-preset-name" placeholder="preset name (e.g. my brand)" maxlength="24" />' +
-      '      <button type="button" class="add-pill" id="drawer-save-preset" style="padding:5px 10px;">+ save</button>' +
       '    </div>' +
       '  </div>' +
       '  <div class="drawer-group"><label>font style (google fonts)</label>' +
@@ -1419,9 +1443,63 @@
       '    <label class="toggle-row" style="text-transform:none;font-size:13px;font-weight:500;color:var(--ink);"><span>rainbow footer glow</span><input type="checkbox" id="drawer-rainbow" ' + (t.rainbowFooter !== false ? 'checked' : '') + ' /></label>' +
       '    <button type="button" class="pill-btn secondary small" id="drawer-edit-footer-bg" style="width:100%;margin-top:4px;">✎ edit / remove footer bg</button>' +
       '  </div>' +
-      '  <div class="drawer-group"><label>works motion layout</label>' +
-      '    <div class="anim-picker-grid">' + WORK_LAYOUTS.map(function (wl) { return '<button type="button" class="anim-opt-btn ' + ((t.workLayout || 'stack') === wl.id ? 'active' : '') + '" data-wlayout="' + wl.id + '">' + wl.label + '</button>'; }).join('') + '</div>' +
-      '  </div>' +
+      (function () {
+        var onProj = currentPage() === 'project';
+        var curSlug = onProj ? new URLSearchParams(window.location.search).get('slug') : '';
+        var pList = data.projects || [];
+        var pIdx = onProj ? Math.max(0, pList.findIndex(function (x) { return x.slug === curSlug; })) : -1;
+        var curProj = pIdx >= 0 ? pList[pIdx] : null;
+        var activeTpl = onProj && curProj ? (curProj.showcaseTemplate || 'behance') : (t.workLayout || 'hybrid');
+        var tplCards = [
+          { id: 'oracle', label: 'oracle cards', icon: '🔮' },
+          { id: 'showreel', label: 'showreel fx', icon: '🎬' },
+          { id: 'wipe', label: 'vector wipe', icon: '✦' },
+          { id: 'shutter', label: 'split shutter', icon: '◧' },
+          { id: 'orbit', label: 'swirl orbit', icon: '◎' },
+          { id: 'bento', label: 'bento grid', icon: '⊞' },
+          { id: 'filmstrip', label: 'filmstrip', icon: '🎞' },
+          { id: 'polaroid', label: 'polaroid deck', icon: '📷' },
+          { id: 'split', label: 'editorial split', icon: '◫' },
+          { id: 'jitter', label: 'swiss grid', icon: '▦' },
+          { id: 'fan', label: '3D fan', icon: '🂠' },
+          { id: 'marquee', label: 'dual marquee', icon: '⇄' },
+          { id: 'masonry', label: 'masonry', icon: '▥' },
+          { id: 'carousel', label: 'carousel', icon: '▤' },
+          { id: 'folder-grid', label: 'folders', icon: '📁' },
+          { id: 'brandboard', label: 'brand board', icon: '◈' },
+          { id: 'mockups', label: '3d mockups', icon: '▣' },
+          { id: 'hybrid', label: onProj ? 'behance scroll' : 'sections', icon: '☰' }
+        ];
+        var secList = onProj && curProj
+          ? (Array.isArray(curProj.sections) ? curProj.sections : [])
+          : getShowcaseSections(data);
+        var heading = onProj && curProj
+          ? '+ add new template section inside "' + escapeHtml(curProj.name || 'folder') + '"'
+          : 'works showcase templates (all 18)';
+        var secHeading = onProj && curProj
+          ? 'sections inside "' + escapeHtml(curProj.name || 'this folder') + '"'
+          : 'showcase sections (add / remove)';
+        return '<div class="drawer-group"><label>' + heading + '</label>' +
+          '  <div class="tpl-mini-grid">' + tplCards.map(function (wl) {
+            var isActive = activeTpl === wl.id || (onProj && activeTpl === 'behance' && wl.id === 'hybrid');
+            return '<button type="button" class="tpl-mini-btn ' + (isActive ? 'active' : '') + '" data-wlayout="' + wl.id + '"><span class="tpl-mini-ic">' + wl.icon + '</span><span>' + wl.label + '</span></button>';
+          }).join('') + '</div>' +
+          '  <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap;">' +
+          '    <button type="button" class="pill-btn secondary small" id="dr-sec-add" style="flex:1;">+ add section' + (onProj ? ' here' : '') + '</button>' +
+          (!onProj ? '    <button type="button" class="pill-btn secondary small" id="dr-sec-reset" style="flex:1;">↻ reset</button>' : '') +
+          '  </div>' +
+          '</div>' +
+          '<div class="drawer-group"><label>' + secHeading + '</label>' +
+          (secList.length
+            ? secList.map(function (sc, si) {
+                return '<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:5px 0;font-size:12px;color:var(--ink);">' +
+                  '<span style="font-weight:600;">' + escapeHtml(sc.title || ('Section ' + (si + 1))) + ' <small style="color:var(--muted);font-weight:500;">(' + escapeHtml(sc.template || 'jitter') + ')</small></span>' +
+                  '<button type="button" data-dr-sec-del="' + si + '" style="border:0;background:#fee2e2;color:#b91c1c;border-radius:6px;padding:2px 7px;font-size:11px;cursor:pointer;">×</button>' +
+                '</div>';
+              }).join('')
+            : '<div style="font-size:11.5px;color:var(--muted);padding:4px 0;">no extra sections yet — click <strong>+ add section' + (onProj ? ' here' : '') + '</strong> above!</div>') +
+          '</div>';
+      })() +
       '  <div class="drawer-group"><label>background work motion (add anywhere)</label>' +
       ['cover', 'about', 'contents', 'work', 'cta'].map(function (sk) {
         var on = Boolean(t.bgWorks && t.bgWorks[sk]);
@@ -1441,7 +1519,8 @@
       '      <button type="button" class="add-pill" id="dr-add-photo">+ upload photo</button>' +
       '      <button type="button" class="add-pill" id="dr-add-work">+ new work</button>' +
       '      <button type="button" class="add-pill" id="dr-add-toc">+ toc item</button>' +
-      '      <button type="button" class="add-pill" id="dr-add-video">+ video</button>' +
+      '      <button type="button" class="add-pill" id="dr-add-video-work">+ video work</button>' +
+      '      <button type="button" class="add-pill" id="dr-add-video">+ video block</button>' +
       '      <button type="button" class="add-pill" id="dr-add-shape">+ shape</button>' +
       '      <button type="button" class="add-pill" id="dr-add-block">+ text block</button>' +
       '    </div>' +
@@ -1491,74 +1570,15 @@
           latest.site.accentYellow = meta.palette.accentYellow;
         }
         saveData(latest, true); applyTheme(latest); populateCustomizeDrawer();
-        showToast(eff === 'none' ? 'ambient effect off' : 'theme: ' + (meta ? meta.label : eff) + ' ✨');
+        showToast(eff === 'none' ? 'himal default restored ✓' : 'fx: ' + (meta ? meta.label : eff) + ' ✨');
       };
     });
     drawer.querySelectorAll('[data-preset]').forEach(function (btn) {
       btn.onclick = function () {
-        var key = btn.getAttribute('data-preset'), p = THEME_PRESETS[key], latest = loadData();
-        latest.site.theme = Object.assign({}, latest.site.theme, p, { preset: key });
+        var p = THEME_PRESETS.himal, latest = loadData();
+        latest.site.theme = Object.assign({}, latest.site.theme, p, { preset: 'himal', effect: 'none' });
         latest.site.accentBlue = p.accentBlue; latest.site.accentYellow = p.accentYellow;
-        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('theme: ' + p.name + ' ✓');
-      };
-    });
-    drawer.querySelectorAll('[data-cpreset]').forEach(function (btn) {
-      btn.onclick = function () {
-        var ci = Number(btn.getAttribute('data-cpreset')), latest = loadData();
-        var cp = (latest.site.customPresets || [])[ci];
-        if (!cp) return;
-        var key = 'cp-' + (cp.id || ci);
-        latest.site.theme = Object.assign({}, latest.site.theme, {
-          bg: cp.bg, surface: cp.surface, ink: cp.ink, muted: cp.muted,
-          accentBlue: cp.accentBlue, accentYellow: cp.accentYellow, preset: key
-        });
-        latest.site.accentBlue = cp.accentBlue; latest.site.accentYellow = cp.accentYellow;
-        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('preset: ' + cp.name + ' ✓');
-      };
-    });
-    drawer.querySelectorAll('[data-cpreset-del]').forEach(function (btn) {
-      btn.onclick = function (e) {
-        e.stopPropagation();
-        var ci = Number(btn.getAttribute('data-cpreset-del')), latest = loadData();
-        if (!Array.isArray(latest.site.customPresets)) return;
-        latest.site.customPresets.splice(ci, 1);
-        saveData(latest, true); populateCustomizeDrawer(); showToast('preset removed');
-      };
-    });
-    var savePresetBtn = document.getElementById('drawer-save-preset');
-    if (savePresetBtn) savePresetBtn.onclick = function () {
-      var nameInput = document.getElementById('drawer-preset-name');
-      var name = (nameInput && nameInput.value.trim()) || ('custom ' + ((loadData().site.customPresets || []).length + 1));
-      var latest = loadData(), th = latest.site.theme || {};
-      var id = String(Date.now());
-      latest.site.customPresets = Array.isArray(latest.site.customPresets) ? latest.site.customPresets : [];
-      latest.site.customPresets.push({
-        id: id,
-        name: name,
-        bg: th.bg || '#f3f3f1',
-        surface: th.surface || '#ffffff',
-        ink: th.ink || '#111111',
-        muted: th.muted || '#6b6b6b',
-        accentBlue: th.accentBlue || latest.site.accentBlue || '#2b7bf4',
-        accentYellow: th.accentYellow || latest.site.accentYellow || '#ffe266'
-      });
-      latest.site.theme.preset = 'cp-' + id;
-      saveData(latest, true); populateCustomizeDrawer(); showToast('saved preset: ' + name + ' ✓');
-    };
-    drawer.querySelectorAll('[data-qaccent]').forEach(function (btn) {
-      btn.onclick = function () {
-        var col = btn.getAttribute('data-qaccent'), latest = loadData();
-        latest.site.theme.accentBlue = col; latest.site.accentBlue = col; latest.site.theme.preset = 'custom';
-        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('accent color updated ✓');
-      };
-    });
-    drawer.querySelectorAll('[data-qbg]').forEach(function (btn) {
-      btn.onclick = function () {
-        var col = btn.getAttribute('data-qbg'), latest = loadData();
-        latest.site.theme.bg = col; latest.site.theme.preset = 'custom';
-        if (col === '#111318') { latest.site.theme.surface = '#1b1f27'; latest.site.theme.ink = '#f4f4f6'; latest.site.theme.muted = '#a1a7b5'; }
-        else { latest.site.theme.surface = '#ffffff'; latest.site.theme.ink = '#111111'; latest.site.theme.muted = '#6b6b6b'; }
-        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('background color updated ✓');
+        saveData(latest, true); applyTheme(latest); populateCustomizeDrawer(); showToast('restored himal brand (#0f2138 · #f2ac28) ✓');
       };
     });
     drawer.querySelectorAll('[data-tcolor]').forEach(function (inp) {
@@ -1621,12 +1641,77 @@
     document.getElementById('drawer-edit-footer-bg').onclick = function () {
       closeCustomizeDrawer(); openFooterBgInspector();
     };
+    function getActiveProjIdx(d) {
+      if (currentPage() !== 'project') return -1;
+      var sl = new URLSearchParams(window.location.search).get('slug');
+      var i = (d.projects || []).findIndex(function (x) { return x.slug === sl; });
+      return i >= 0 ? i : 0;
+    }
     drawer.querySelectorAll('[data-wlayout]').forEach(function (btn) {
       btn.onclick = function () {
         var wl = btn.getAttribute('data-wlayout'), latest = loadData();
-        latest.site.theme.workLayout = wl;
-        saveData(latest, true); populateCustomizeDrawer(); rerenderCurrentPage();
-        showToast('works layout: ' + wl + ' ✓');
+        var pi = getActiveProjIdx(latest);
+        if (pi >= 0 && latest.projects && latest.projects[pi]) {
+          var tplNice = wl === 'hybrid' ? 'behance scroll' : wl;
+          latest.projects[pi].sections = Array.isArray(latest.projects[pi].sections) ? latest.projects[pi].sections : [];
+          latest.projects[pi].sections.push({
+            id: 'psec-' + Date.now(),
+            title: tplNice.charAt(0).toUpperCase() + tplNice.slice(1) + ' Section',
+            template: wl === 'hybrid' ? 'jitter' : wl,
+            note: 'Upload photos, GIFs or videos directly into this new section.',
+            items: []
+          });
+          saveData(latest); populateCustomizeDrawer(); rerenderCurrentPage();
+          var addedSec = document.querySelector('[data-psec-idx="' + (latest.projects[pi].sections.length - 1) + '"]');
+          if (addedSec && addedSec.scrollIntoView) addedSec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          showToast('added blank "' + tplNice + '" section — upload your media inside it ✓');
+        } else {
+          latest.site.theme.workLayout = wl;
+          saveData(latest, true); populateCustomizeDrawer(); rerenderCurrentPage();
+          showToast('works template: ' + wl + ' ✓');
+        }
+      };
+    });
+    var drSecAdd = document.getElementById('dr-sec-add');
+    if (drSecAdd) drSecAdd.onclick = function () {
+      var latest = loadData();
+      var pi = getActiveProjIdx(latest);
+      if (pi >= 0 && latest.projects && latest.projects[pi]) {
+        closeCustomizeDrawer();
+        openAddProjectSectionModal(pi);
+        return;
+      }
+      var nm = prompt('New showcase section title (e.g. Reels, Jitter Grid, Brand Posters):', 'Featured Showcase');
+      if (!nm) return;
+      latest.worksPage = latest.worksPage || {};
+      if (!Array.isArray(latest.worksPage.sections)) latest.worksPage.sections = deepClone(DEFAULT_SHOWCASE_SECTIONS);
+      latest.worksPage.sections.push({ id: 'sec-' + Date.now(), tag: 'CUSTOM SHOWCASE', title: nm.trim(), subtitle: 'Edit template & content source directly in live edit mode.', source: 'all', template: 'jitter', theme: 'navy', enabled: true });
+      latest.site.theme.workLayout = 'hybrid';
+      saveData(latest); populateCustomizeDrawer(); rerenderCurrentPage(); showToast('added section "' + nm.trim() + '" ✓');
+    };
+    var drSecReset = document.getElementById('dr-sec-reset');
+    if (drSecReset) drSecReset.onclick = function () {
+      var latest = loadData();
+      latest.worksPage = latest.worksPage || {};
+      latest.worksPage.sections = deepClone(DEFAULT_SHOWCASE_SECTIONS);
+      latest.site.theme.workLayout = 'hybrid';
+      saveData(latest); populateCustomizeDrawer(); rerenderCurrentPage(); showToast('default sections restored ✓');
+    };
+    drawer.querySelectorAll('[data-dr-sec-del]').forEach(function (b) {
+      b.onclick = function () {
+        var si = Number(b.getAttribute('data-dr-sec-del'));
+        var latest = loadData();
+        var pi = getActiveProjIdx(latest);
+        if (pi >= 0 && latest.projects && latest.projects[pi]) {
+          latest.projects[pi].sections = Array.isArray(latest.projects[pi].sections) ? latest.projects[pi].sections : [];
+          latest.projects[pi].sections.splice(si, 1);
+          saveData(latest); populateCustomizeDrawer(); rerenderCurrentPage(); showToast('section removed from project');
+          return;
+        }
+        latest.worksPage = latest.worksPage || {};
+        if (!Array.isArray(latest.worksPage.sections)) latest.worksPage.sections = deepClone(DEFAULT_SHOWCASE_SECTIONS);
+        latest.worksPage.sections.splice(si, 1);
+        saveData(latest); populateCustomizeDrawer(); rerenderCurrentPage(); showToast('section removed');
       };
     });
     drawer.querySelectorAll('[data-bgwork]').forEach(function (chk) {
@@ -1679,6 +1764,8 @@
     };
     document.getElementById('dr-add-work').onclick = function () { quickAddWork(); };
     document.getElementById('dr-add-toc').onclick = function () { quickAddTocChapter(); };
+    var drAddVidWork = document.getElementById('dr-add-video-work');
+    if (drAddVidWork) drAddVidWork.onclick = function () { closeCustomizeDrawer(); quickAddVideoWork(); };
     document.getElementById('dr-add-video').onclick = function () { quickAddCustomBlock('video'); };
     document.getElementById('dr-add-shape').onclick = function () { quickAddCustomBlock('shape'); };
     document.getElementById('drawer-ht-size').oninput = function () {
@@ -1729,10 +1816,12 @@
   function openCustomizeDrawer() {
     ensureCustomizeDrawer(); populateCustomizeDrawer();
     document.getElementById('ds-customize-drawer').classList.add('open');
+    document.body.classList.add('drawer-open');
   }
   function closeCustomizeDrawer() {
     var d = document.getElementById('ds-customize-drawer');
     if (d) d.classList.remove('open');
+    document.body.classList.remove('drawer-open');
   }
 
   /* ---------- Shape & Video Helpers ---------- */
@@ -1773,6 +1862,9 @@
       return '<iframe src="https://player.vimeo.com/video/' + vimeoMatch[1] + vmQuery + '" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe>';
     }
     var vidAttrs = autoplayLoop ? ' autoplay muted loop playsinline controls' : ' controls playsinline';
+    if (url.indexOf('local-vid://') === 0) {
+      return '<video data-local-vid="' + escapeHtml(url.slice('local-vid://'.length)) + '"' + vidAttrs + ' style="width:100%;height:100%;object-fit:contain;"></video>';
+    }
     return '<video src="' + escapeHtml(url) + '"' + vidAttrs + ' style="object-fit:contain;"></video>';
   }
 
@@ -1819,7 +1911,7 @@
     if (b.type === 'video') {
       bodyFields =
         '<div class="field"><label>window title</label><input id="bi-title" value="' + escapeHtml(b.title || 'showreel.mp4') + '" /></div>' +
-        '<div class="field"><label>youtube, vimeo, or direct .mp4 url</label><input id="bi-video" value="' + escapeHtml(b.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=..." /></div>' +
+        '<div class="field"><label>youtube, vimeo, .mp4 url OR upload from device</label><div style="display:flex;gap:6px;align-items:center;"><input id="bi-video" value="' + escapeHtml(b.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=... or device video" style="flex:1;" /><button type="button" class="pill-btn secondary small" id="bi-local-vid">↑ device</button></div></div>' +
         '<div class="field"><label>caption (optional)</label><input id="bi-body" value="' + escapeHtml(b.body || '') + '" /></div>';
     } else if (b.type === 'shape') {
       var shapeBtns = SHAPE_TYPES.map(function (st) {
@@ -1867,6 +1959,24 @@
     bindAlignButtons(modal);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
     document.getElementById('bi-close').onclick = function () { modal.remove(); };
+    var biLocalVid = document.getElementById('bi-local-vid');
+    if (biLocalVid) biLocalVid.onclick = function () {
+      var vp = document.createElement('input');
+      vp.type = 'file'; vp.accept = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+      vp.onchange = async function () {
+        var vf = vp.files && vp.files[0]; if (!vf) return;
+        biLocalVid.disabled = true; biLocalVid.textContent = '...';
+        try {
+          var rec = await saveLocalVideo(vf);
+          document.getElementById('bi-video').value = 'local-vid://' + rec.id;
+          var ti = document.getElementById('bi-title'); if (ti) ti.value = vf.name;
+          showToast('video attached from device (' + vf.name + ') ✓');
+        } catch (err) {
+          showToast('Video error: ' + (err && err.message || 'try MP4/WebM/MOV'));
+        } finally { biLocalVid.disabled = false; biLocalVid.textContent = '↑ device'; }
+      };
+      vp.click();
+    };
     var resetPosBtn = document.getElementById('bi-reset-pos');
     if (resetPosBtn) resetPosBtn.onclick = function () {
       var latest = loadData();
@@ -2067,14 +2177,27 @@
     if (existing) existing.remove();
     var data = loadData(), p = (data.projects || [])[idx];
     if (!p) return;
+    var cats = getChapterCategories(data);
+    var curCat = p.category || '';
     var modal = document.createElement('div');
     modal.id = 'ds-inspector-modal'; modal.className = 'modal-backdrop open';
     modal.innerHTML =
       '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="wv-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">edit-work.app</div><div></div></div>' +
       '<form class="form-body" id="wv-form">' +
-      '  <div style="font-weight:700;font-size:15px;">edit video, behance &amp; alignment for "' + escapeHtml(p.name) + '"</div>' +
-      '  <div class="field"><label>behance project link (shows "show in behance ↗" button)</label><input id="wv-behance" value="' + escapeHtml(p.behanceUrl || '') + '" placeholder="https://www.behance.net/gallery/..." /></div>' +
-      '  <div class="field"><label>youtube, vimeo, or direct .mp4 / .webm url (optional)</label><input id="wv-url" value="' + escapeHtml(p.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=..." /></div>' +
+      '  <div style="font-weight:700;font-size:15px;">edit work settings for "' + escapeHtml(p.name) + '"</div>' +
+      '  <div class="field"><label>chapter / category (Table of Contents)</label><select id="wv-cat"><option value="">— Unassigned —</option>' +
+      cats.map(function (c) { return '<option value="' + escapeHtml(c) + '"' + (curCat.toLowerCase() === c.toLowerCase() ? ' selected' : '') + '>' + escapeHtml(c) + '</option>'; }).join('') + '</select></div>' +
+      '  <div class="field"><label>showcase group</label><select id="wv-placement">' +
+      [['auto', 'Auto (detect from media)'], ['photos', 'Creative Photos & Posters'], ['videos', 'Videos & Reels Showcase'], ['archive', 'Normal Archive only (no carousel)']].map(function (pl) {
+        return '<option value="' + pl[0] + '"' + ((p.showcaseGroup || 'auto') === pl[0] ? ' selected' : '') + '>' + pl[1] + '</option>';
+      }).join('') + '</select></div>' +
+      '  <div class="field"><label>behance link or embed url</label><input id="wv-behance" value="' + escapeHtml(p.behanceUrl || '') + '" placeholder="https://www.behance.net/gallery/..." /></div>' +
+      '  <div class="field"><label>youtube, vimeo, .mp4 url OR upload from device</label><div style="display:flex;gap:6px;align-items:center;"><input id="wv-url" value="' + escapeHtml(p.videoUrl || '') + '" placeholder="https://youtube.com/... or local device video" style="flex:1;" /><button type="button" class="pill-btn secondary small" id="wv-local-vid">↑ device</button></div></div>' +
+      '  <div class="field"><label>video / frame aspect ratio</label><select id="wv-ratio">' +
+      [['16:9', '16:9 — Horizontal (YouTube / Landscape)'], ['9:16', '9:16 — Vertical Reel / Shorts'], ['4:5', '4:5 — Instagram Portrait'], ['1:1', '1:1 — Square'], ['4:3', '4:3 — Classic Editorial'], ['21:9', '21:9 — Cinematic Ultrawide'], ['auto', 'Auto / Natural Ratio']].map(function (ar) {
+        return '<option value="' + ar[0] + '"' + ((p.aspectRatio || '16:9') === ar[0] ? ' selected' : '') + '>' + ar[1] + '</option>';
+      }).join('') + '</select></div>' +
+      '  <div class="field"><label>copy embed code (Behance / Figma / Canva / Drive &lt;iframe&gt;)</label><textarea id="wv-embed" style="min-height:50px;font-family:ui-monospace,monospace;font-size:11.5px;" placeholder="&lt;iframe src=&quot;...&quot;&gt;&lt;/iframe&gt;">' + escapeHtml(p.embedCode || '') + '</textarea></div>' +
       '  <div class="field"><label>window filename</label><input id="wv-file" value="' + escapeHtml(p.filename || (p.slug + '.mp4')) + '" /></div>' +
       alignButtonsHtml('wv-align', p.align || 'left', 'card alignment') +
       '  <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:1px solid var(--line);padding-top:12px;">' +
@@ -2089,6 +2212,24 @@
     bindAlignButtons(modal);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
     document.getElementById('wv-close').onclick = function () { modal.remove(); };
+    var wvLocalBtn = document.getElementById('wv-local-vid');
+    if (wvLocalBtn) wvLocalBtn.onclick = function () {
+      var vp = document.createElement('input');
+      vp.type = 'file'; vp.accept = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+      vp.onchange = async function () {
+        var vf = vp.files && vp.files[0]; if (!vf) return;
+        wvLocalBtn.disabled = true; wvLocalBtn.textContent = '...';
+        try {
+          var rec = await saveLocalVideo(vf);
+          document.getElementById('wv-url').value = 'local-vid://' + rec.id;
+          document.getElementById('wv-file').value = vf.name;
+          showToast('video attached from device (' + vf.name + ') ✓');
+        } catch (err) {
+          showToast('Video error: ' + (err && err.message || 'try MP4/WebM/MOV'));
+        } finally { wvLocalBtn.disabled = false; wvLocalBtn.textContent = '↑ device'; }
+      };
+      vp.click();
+    };
     var clr = document.getElementById('wv-clear');
     if (clr) clr.onclick = function () {
       var d = loadData(); d.projects[idx].videoUrl = '';
@@ -2102,41 +2243,147 @@
     document.getElementById('wv-form').onsubmit = function (e) {
       e.preventDefault();
       var d = loadData();
+      var wc = document.getElementById('wv-cat'); if (wc) d.projects[idx].category = wc.value;
+      var wpSel = document.getElementById('wv-placement'); if (wpSel) d.projects[idx].showcaseGroup = wpSel.value;
       var beRaw = document.getElementById('wv-behance').value.trim();
       if (beRaw && !/^https?:\/\//i.test(beRaw)) beRaw = 'https://' + beRaw;
       d.projects[idx].behanceUrl = beRaw;
       d.projects[idx].videoUrl = document.getElementById('wv-url').value.trim();
+      var wr = document.getElementById('wv-ratio'); if (wr) d.projects[idx].aspectRatio = wr.value;
+      var we = document.getElementById('wv-embed'); if (we) d.projects[idx].embedCode = we.value.trim();
       d.projects[idx].filename = document.getElementById('wv-file').value.trim() || d.projects[idx].filename;
       d.projects[idx].align = document.getElementById('wv-align').value;
       saveData(d); modal.remove(); rerenderCurrentPage(); showToast('work updated ✓');
     };
   }
 
-  function quickAddWork() {
+  function getChapterCategories(d) {
+    var wp = (d && d.worksPage) || {};
+    if (Array.isArray(wp.categories) && wp.categories.length) return wp.categories.slice();
+    var items = (d && d.contents && Array.isArray(d.contents.items)) ? d.contents.items : [];
+    if (items.length) return items.map(function (it) { return it.title; }).filter(Boolean);
+    return ['AI Product Videos', 'Motion Graphics & Animation', 'UGC & AI Video Content', 'Social Media Creatives & Posters', 'Advertising & Marketing Creatives', 'Brand Aesthetics & Visual Identity', 'Logo Design'];
+  }
+
+  function openAddProjectSectionModal(idx) {
+    var old = document.getElementById('ds-inspector-modal'); if (old) old.remove();
+    var data = loadData(), p = (data.projects || [])[idx];
+    if (!p) return;
+    var modal = document.createElement('div');
+    modal.id = 'ds-inspector-modal'; modal.className = 'modal-backdrop open';
+    modal.innerHTML =
+      '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="ps-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">add-section.app</div><div></div></div>' +
+      '<form class="form-body" id="ps-form">' +
+      '  <div style="font-weight:700;font-size:15px;">add showcase section inside "' + escapeHtml(p.name) + '"</div>' +
+      '  <div class="field"><label>section title</label><input id="ps-title" placeholder="e.g. Logo Mockups, Reels, Process Grid" value="Featured Showcase" required /></div>' +
+      '  <div class="field"><label>section template</label><select id="ps-tpl">' +
+      [['oracle', 'Oracle Flip Cards (3D Flip & Story)'], ['showreel', 'Kinetic Showreel (Auto-play FX)'], ['wipe', 'Vector Wipe Reveal'], ['shutter', 'Split Shutter (Hover/Tap)'], ['orbit', 'Swirl Orbit Ring (3D Arc)'], ['jitter', 'Swiss Jitter Grid (3:2)'], ['fan', '3D Fan Carousel'], ['marquee', 'Dual-Row Marquee'], ['masonry', 'Masonry Multi-Ratio Wall'], ['carousel', 'Horizontal Slider Carousel'], ['stack', 'Behance Full-Width Stack'], ['review', 'Client Review / Quote Card'], ['story', 'Text Story / Notes Block']].map(function (o) {
+        return '<option value="' + o[0] + '">' + o[1] + '</option>';
+      }).join('') + '</select></div>' +
+      '  <div class="field"><label>short caption / note (optional)</label><textarea id="ps-note" placeholder="What should visitors notice in this section?"></textarea></div>' +
+      '  <div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding-top:12px;">' +
+      '    <button type="submit" class="pill-btn primary small">+ add section inside project</button>' +
+      '  </div>' +
+      '</form></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    document.getElementById('ps-close').onclick = function () { modal.remove(); };
+    document.getElementById('ps-form').onsubmit = function (e) {
+      e.preventDefault();
+      var d = loadData();
+      d.projects[idx].sections = Array.isArray(d.projects[idx].sections) ? d.projects[idx].sections : [];
+      d.projects[idx].sections.push({
+        id: 'psec-' + Date.now(),
+        title: document.getElementById('ps-title').value.trim() || 'Showcase Section',
+        template: document.getElementById('ps-tpl').value,
+        note: document.getElementById('ps-note').value.trim(),
+        items: []
+      });
+      saveData(d); modal.remove(); rerenderCurrentPage(); showToast('section added inside "' + d.projects[idx].name + '" ✓');
+    };
+  }
+
+  function quickAddWork(presetCat) {
+    var old = document.getElementById('ds-inspector-modal'); if (old) old.remove();
     var data = loadData();
-    data.projects = data.projects || [];
-    var n = data.projects.length + 1;
-    data.projects.unshift({
-      id: 'proj-' + Date.now(), slug: 'new-work-' + n, name: 'new work', filename: 'work-' + n + '.png',
-      tagline: 'click here to type your headline', summary: 'click to write a short two-line summary.',
-      tags: ['design', String(new Date().getFullYear())], year: String(new Date().getFullYear()),
-      client: 'personal project', role: 'creator',
-      cover: makePlaceholderSvg('new work ' + n), gallery: [],
-      story: { brief: 'describe the idea.', made: 'describe what you made.', outcome: 'share the result.' }
-    });
-    saveData(data); rerenderCurrentPage(); showToast('new work added at top ✓');
+    var cats = getChapterCategories(data);
+    var defCat = (presetCat && presetCat !== 'all') ? presetCat : '';
+    var modal = document.createElement('div');
+    modal.id = 'ds-inspector-modal'; modal.className = 'modal-backdrop open';
+    modal.innerHTML =
+      '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="nw-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">new-work.app</div><div></div></div>' +
+      '<form class="form-body" id="nw-form">' +
+      '  <div style="font-weight:700;font-size:15px;">add new work (choose category &amp; media type)</div>' +
+      '  <div class="field"><label>project title</label><input id="nw-name" placeholder="e.g. Nike Logo Concept, Skincare Reel..." required /></div>' +
+      '  <div class="field"><label>category / chapter (from Table of Contents)</label><select id="nw-cat"><option value="">— Choose chapter —</option>' +
+      cats.map(function (c) { return '<option value="' + escapeHtml(c) + '"' + (defCat && defCat.toLowerCase() === c.toLowerCase() ? ' selected' : '') + '>' + escapeHtml(c) + '</option>'; }).join('') + '</select></div>' +
+      '  <div class="field"><label>work type (not forced to video!)</label><select id="nw-kind">' +
+      '<option value="image">Image / Poster / Logo / Graphic</option>' +
+      '<option value="video">Video / Reel / Motion</option>' +
+      '<option value="pdf">PDF Deck / Presentation</option>' +
+      '<option value="behance">Behance / External Project Link</option>' +
+      '</select></div>' +
+      '  <div class="field"><label>where should it appear?</label><select id="nw-group">' +
+      '<option value="archive">Inside its Category only (clean archive — recommended)</option>' +
+      '<option value="photos">Creative Photos &amp; Posters Marquee</option>' +
+      '<option value="videos">Video &amp; Reel 3D Fan Showcase</option>' +
+      '</select></div>' +
+      '  <div style="display:flex;justify-content:flex-end;gap:8px;border-top:1px solid var(--line);padding-top:12px;">' +
+      '    <button type="submit" class="pill-btn primary small">create &amp; open work →</button>' +
+      '  </div>' +
+      '</form></div>';
+    document.body.appendChild(modal);
+    modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
+    document.getElementById('nw-close').onclick = function () { modal.remove(); };
+    document.getElementById('nw-form').onsubmit = function (e) {
+      e.preventDefault();
+      var d = loadData(); d.projects = d.projects || [];
+      var name = document.getElementById('nw-name').value.trim() || ('work ' + (d.projects.length + 1));
+      var cat = document.getElementById('nw-cat').value;
+      var kind = document.getElementById('nw-kind').value;
+      var group = document.getElementById('nw-group').value;
+      var slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || ('work-' + Date.now());
+      if (d.projects.some(function (x) { return x.slug === slug; })) slug = slug + '-' + String(Date.now()).slice(-4);
+      var ext = kind === 'video' ? '.mp4' : (kind === 'pdf' ? '.pdf' : '.png');
+      d.projects.unshift({
+        id: 'proj-' + Date.now(), slug: slug, name: name, filename: slug + ext,
+        tagline: name, summary: 'Click to edit summary, add media, PDF or story notes.',
+        category: cat, showcaseGroup: group, showcaseTemplate: 'jitter',
+        tags: cat ? [cat, String(new Date().getFullYear())] : [String(new Date().getFullYear())],
+        year: String(new Date().getFullYear()), client: 'personal project', role: kind === 'video' ? 'video editor' : 'designer',
+        cover: makePlaceholderSvg(name), videoUrl: '', gallery: [], sections: [],
+        story: { brief: 'describe the idea.', made: 'describe what you made.', outcome: 'share the result.' }
+      });
+      saveData(d); modal.remove();
+      showToast('created "' + name + '"' + (cat ? ' in ' + cat : '') + ' ✓');
+      if (kind === 'video') openWorkVideoInspector(0);
+      else rerenderCurrentPage();
+    };
+  }
+
+  function currentBlockPageKey() {
+    var pg = currentPage();
+    if (pg === 'project') {
+      var sl = new URLSearchParams(window.location.search).get('slug') || '';
+      return sl ? ('project:' + sl) : 'project';
+    }
+    return pg || 'home';
   }
 
   function quickAddCustomBlock(type) {
     var data = loadData();
     data.customBlocks = data.customBlocks || [];
-    var block = { id: 'cb-' + Date.now(), type: type, title: 'new section title', body: 'click this text in edit mode to write anything you want.', label: 'explore more →', url: 'contact.html', image: makePlaceholderSvg('custom image') };
+    var pageKey = currentBlockPageKey();
+    var block = { id: 'cb-' + Date.now(), type: type, targetPage: pageKey, title: 'new section title', body: 'click this text in edit mode to write anything you want.', label: 'explore more →', url: 'contact.html', image: makePlaceholderSvg('custom image') };
     if (type === 'quote') block.body = '“a short memorable quote or highlight statement.”';
     if (type === 'callout') { block.title = 'highlight box'; block.body = 'use this card to showcase an announcement, achievement, or personal note.'; }
     if (type === 'video') { block.title = 'showreel.mp4'; block.videoUrl = ''; block.body = 'paste a youtube, vimeo, or .mp4 link using ✎'; }
-    if (type === 'shape') { block.shape = 'star'; block.color = data.site.accentYellow || '#ffe266'; block.stroke = '#111111'; block.strokeWidth = 4; block.size = 180; block.text = 'new!'; block.textColor = '#111111'; }
+    if (type === 'shape') { block.shape = 'star'; block.color = data.site.accentYellow || '#f2ac28'; block.stroke = '#0f2138'; block.strokeWidth = 4; block.size = 180; block.text = 'new!'; block.textColor = '#0f2138'; }
     data.customBlocks.push(block);
-    saveData(data); rerenderCurrentPage(); showToast('added ' + type + ' block ✓');
+    saveData(data); rerenderCurrentPage();
+    var added = document.querySelector('[data-block-idx="' + (data.customBlocks.length - 1) + '"]');
+    if (added && added.scrollIntoView) added.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    showToast('added ' + type + ' block on this page ✓');
   }
 
   /* ---------- Bottom Floating Master Dock ---------- */
@@ -2443,17 +2690,230 @@
     if (/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/|vimeo\.com\/)/.test(s)) return true;
     return /\.(mp4|webm|mov|m4v|ogv)(\?|#|$)/.test(s);
   }
+  function isPdfSource(raw) {
+    var s = String(raw || '').trim().toLowerCase();
+    if (!s) return false;
+    return s.indexOf('local-pdf://') === 0 || s.indexOf('data:application/pdf') === 0 || /\.pdf(\?|#|$)/.test(s);
+  }
+  function isBehanceUrl(raw) {
+    return /^https?:\/\/(www\.)?behance\.net\//i.test(String(raw || '').trim());
+  }
 
-  function renderUniversalMediaHtml(src, alt, editAttr) {
-    var s = String(src || '').trim();
-    if (isVideoSource(s)) {
-      if (s.indexOf('local-vid://') === 0) {
-        var vidId = s.slice('local-vid://'.length);
-        return '<div class="video-frame-wrap universal-video-wrap"><video data-local-vid="' + escapeHtml(vidId) + '" controls playsinline muted loop preload="metadata" style="width:100%;height:100%;object-fit:contain;background:#09111f;"></video></div>';
-      }
-      return '<div class="video-frame-wrap universal-video-wrap">' + toVideoEmbedHtml(s) + '</div>';
+  /* Persistent IndexedDB PDF Store (preview large PDFs cleanly locally & online!) */
+  var PDF_DB = 'dockfolio_pdfs_v1', PDF_STORE = 'pdfs';
+  var localPdfUrls = {};
+  function openPdfDb() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) { reject(new Error('IndexedDB unavailable')); return; }
+      var req = indexedDB.open(PDF_DB, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        if (!db.objectStoreNames.contains(PDF_STORE)) db.createObjectStore(PDF_STORE, { keyPath: 'id' });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function saveLocalPdf(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var rec = { id: 'pdf_' + Date.now() + '_' + Math.floor(Math.random() * 9999), name: file.name, type: 'application/pdf', size: file.size || buf.byteLength, data: buf };
+      return openPdfDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var tx = db.transaction(PDF_STORE, 'readwrite');
+          tx.objectStore(PDF_STORE).put(rec);
+          tx.oncomplete = function () { resolve(rec); };
+          tx.onerror = function () { reject(tx.error); };
+        });
+      });
+    });
+  }
+  var pdfJsPromise = null;
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    if (pdfJsPromise) return pdfJsPromise;
+    pdfJsPromise = new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+      s.onload = function () {
+        if (window.pdfjsLib) {
+          window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+          resolve(window.pdfjsLib);
+        } else reject(new Error('pdf.js unavailable'));
+      };
+      s.onerror = function () { reject(new Error('offline — using built-in PDF viewer')); };
+      document.head.appendChild(s);
+    });
+    return pdfJsPromise;
+  }
+  function renderPdfViewerHtml(pdfSrc, title) {
+    var safeTitle = escapeHtml(title || 'Document.pdf');
+    return '<div class="pdf-viewer-shell" data-pdf-src="' + escapeHtml(pdfSrc) + '" data-pdf-mode="carousel">' +
+      '<div class="pdf-toolbar"><strong>PDF · ' + safeTitle + '</strong>' +
+      '<div class="pdf-tb-btns">' +
+        '<button type="button" class="pdf-tb-btn" data-pdf-prev>‹</button>' +
+        '<span data-pdf-counter style="color:#fff;font-weight:700;padding:0 4px;">Loading…</span>' +
+        '<button type="button" class="pdf-tb-btn" data-pdf-next>›</button>' +
+        '<button type="button" class="pdf-tb-btn active" data-pdf-mode-btn="carousel">Carousel</button>' +
+        '<button type="button" class="pdf-tb-btn" data-pdf-mode-btn="stack">Behance Scroll</button>' +
+      '</div></div>' +
+      '<div data-pdf-stage class="pdf-carousel-stage"><em style="color:rgba(255,255,255,0.7);font-size:12.5px;">Rendering PDF preview…</em></div>' +
+    '</div>';
+  }
+  function hydratePdfViewers(scope) {
+    var root = scope || document;
+    var shells = root.querySelectorAll('.pdf-viewer-shell[data-pdf-src]');
+    shells.forEach(function (shell) {
+      if (shell.getAttribute('data-pdf-ready') === '1') return;
+      shell.setAttribute('data-pdf-ready', '1');
+      var rawSrc = shell.getAttribute('data-pdf-src') || '';
+      var stage = shell.querySelector('[data-pdf-stage]');
+      var counter = shell.querySelector('[data-pdf-counter]');
+      var resolveUrl = rawSrc.indexOf('local-pdf://') === 0
+        ? openPdfDb().then(function (db) {
+            return new Promise(function (resolve, reject) {
+              var id = rawSrc.slice('local-pdf://'.length);
+              if (localPdfUrls[id]) { resolve(localPdfUrls[id]); return; }
+              var req = db.transaction(PDF_STORE, 'readonly').objectStore(PDF_STORE).get(id);
+              req.onsuccess = function () {
+                if (!req.result || !req.result.data) { reject(new Error('PDF missing locally')); return; }
+                var blob = new Blob([req.result.data], { type: 'application/pdf' });
+                localPdfUrls[id] = URL.createObjectURL(blob);
+                resolve(localPdfUrls[id]);
+              };
+              req.onerror = function () { reject(req.error); };
+            });
+          })
+        : Promise.resolve(rawSrc);
+
+      resolveUrl.then(function (url) {
+        loadPdfJs().then(function (pdfjs) {
+          return pdfjs.getDocument(url).promise.then(function (pdfDoc) {
+            var numPages = pdfDoc.numPages;
+            var curPage = 1;
+            var mode = shell.getAttribute('data-pdf-mode') || 'carousel';
+
+            function drawPageInto(pageNo, container, scaleVal) {
+              return pdfDoc.getPage(pageNo).then(function (page) {
+                var vp = page.getViewport({ scale: scaleVal || 1.35 });
+                var canvas = document.createElement('canvas');
+                canvas.className = 'pdf-canvas-page';
+                canvas.width = vp.width;
+                canvas.height = vp.height;
+                container.appendChild(canvas);
+                return page.render({ canvasContext: canvas.getContext('2d'), viewport: vp }).promise;
+              });
+            }
+            function render() {
+              stage.innerHTML = '';
+              if (counter) counter.textContent = mode === 'carousel' ? (String(curPage).padStart(2, '0') + ' / ' + String(numPages).padStart(2, '0')) : (numPages + ' pages');
+              shell.querySelectorAll('[data-pdf-mode-btn]').forEach(function (b) { b.classList.toggle('active', b.getAttribute('data-pdf-mode-btn') === mode); });
+              if (mode === 'stack') {
+                stage.className = 'pdf-pages-stack';
+                var chain = Promise.resolve();
+                for (var p = 1; p <= numPages; p++) {
+                  (function (pn) { chain = chain.then(function () { return drawPageInto(pn, stage, 1.25); }); })(p);
+                }
+              } else {
+                stage.className = 'pdf-carousel-stage';
+                drawPageInto(curPage, stage, 1.4);
+              }
+            }
+            var prev = shell.querySelector('[data-pdf-prev]');
+            var next = shell.querySelector('[data-pdf-next]');
+            if (prev) prev.onclick = function () { curPage = curPage > 1 ? curPage - 1 : numPages; mode = 'carousel'; render(); };
+            if (next) next.onclick = function () { curPage = curPage < numPages ? curPage + 1 : 1; mode = 'carousel'; render(); };
+            shell.querySelectorAll('[data-pdf-mode-btn]').forEach(function (b) {
+              b.onclick = function () { mode = b.getAttribute('data-pdf-mode-btn'); render(); };
+            });
+            render();
+          });
+        }).catch(function () {
+          // Graceful offline / CORS fallback: native browser PDF preview
+          stage.className = '';
+          stage.innerHTML = '<iframe class="pdf-fallback-frame" src="' + escapeHtml(url) + '"></iframe>';
+          if (counter) counter.textContent = 'PDF';
+        });
+      }).catch(function (err) {
+        stage.innerHTML = '<div style="padding:18px;color:#fff;font-size:13px;">Could not load PDF: ' + escapeHtml(err && err.message || 'unknown error') + '</div>';
+      });
+    });
+  }
+  function extractBehanceEmbedUrl(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    // Full <iframe ... src="..."> embed code pasted from Behance or any platform
+    var iframeSrc = s.match(/src\s*=\s*["'](https?:\/\/[^"']+)["']/i);
+    if (iframeSrc) s = iframeSrc[1];
+    // Already an official Behance embed URL
+    if (/behance\.net\/embed\/project\/\d+/i.test(s)) return s;
+    // Normal Behance gallery URL -> convert automatically to official embed URL!
+    var galMatch = s.match(/behance\.net\/gallery\/(\d+)/i);
+    if (galMatch) return 'https://www.behance.net/embed/project/' + galMatch[1] + '?ilo0=1';
+    return '';
+  }
+
+  function extractSafeIframeSrc(raw) {
+    var s = String(raw || '').trim();
+    if (!s) return '';
+    var m = s.match(/src\s*=\s*["'](https?:\/\/[^"']+)["']/i);
+    if (m) return m[1];
+    if (/^https?:\/\//i.test(s)) return s;
+    return '';
+  }
+
+  function renderBehancePreviewHtml(url, cover, title, summary, customEmbed) {
+    var beEmbed = extractBehanceEmbedUrl(customEmbed || '') || extractBehanceEmbedUrl(url || '');
+    var rawLink = extractSafeIframeSrc(url || '');
+    if (beEmbed) {
+      return '<div class="mac-window behance-preview-window">' +
+        windowBar('behance-embed — ' + (title || 'project')) +
+        '<div class="behance-iframe-wrap">' +
+          '<iframe src="' + escapeHtml(beEmbed) + '" scrolling="yes" allowfullscreen lazyload frameborder="0" allow="clipboard-write; fullscreen" refererPolicy="strict-origin-when-cross-origin" title="' + escapeHtml(title || 'Behance Embed') + '"></iframe>' +
+        '</div>' +
+        '<div class="be-preview-body">' +
+          '<div><strong>' + escapeHtml(title || 'Behance Project') + '</strong><p>' + escapeHtml(summary || 'Live embedded Behance preview — click to inspect full-screen on Behance.') + '</p></div>' +
+          (rawLink && /^https?:\/\//i.test(rawLink) ? '<a class="pill-btn primary small" href="' + escapeHtml(rawLink) + '" target="_blank" rel="noopener">Open Full Project on Behance ↗</a>' : '') +
+        '</div>' +
+      '</div>';
     }
-    return '<img src="' + escapeHtml(s) + '" alt="' + escapeHtml(alt || '') + '"' + (editAttr ? ' data-edit-img="' + escapeHtml(editAttr) + '"' : '') + ' />';
+    return '<div class="mac-window behance-preview-window">' +
+      windowBar('behance-showcase — ' + (title || 'project')) +
+      '<div class="be-preview-banner">' +
+        (cover ? '<img src="' + escapeHtml(cover) + '" alt="' + escapeHtml(title || 'Behance Project') + '" />' : '') +
+        '<span class="be-preview-badge">Bē · Behance Showcase</span>' +
+      '</div>' +
+      '<div class="be-preview-body">' +
+        '<div><strong>' + escapeHtml(title || 'Behance Project Preview') + '</strong><p>' + escapeHtml(summary || 'Paste Behance Copy Embed Code or gallery URL to show a live embedded preview right here.') + '</p></div>' +
+        '<a class="pill-btn primary small" href="' + escapeHtml(url) + '" target="_blank" rel="noopener">Open Full Project on Behance ↗</a>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function aspectClass(ratio) {
+    var r = String(ratio || '16:9').trim();
+    var map = {
+      '16:9': 'ratio-16-9',
+      '9:16': 'ratio-9-16',
+      '4:5': 'ratio-4-5',
+      '1:1': 'ratio-1-1',
+      '4:3': 'ratio-4-3',
+      '21:9': 'ratio-21-9',
+      'auto': 'ratio-auto'
+    };
+    return map[r] || 'ratio-16-9';
+  }
+
+  function renderUniversalMediaHtml(src, alt, editAttr, aspectRatio) {
+    var s = String(src || '').trim();
+    var rc = aspectClass(aspectRatio);
+    var isPortrait = rc === 'ratio-9-16' || rc === 'ratio-4-5' || rc === 'ratio-1-1';
+    if (isVideoSource(s)) {
+      var inner = s.indexOf('local-vid://') === 0
+        ? '<video data-local-vid="' + escapeHtml(s.slice('local-vid://'.length)) + '" controls playsinline muted loop preload="metadata" style="width:100%;height:100%;object-fit:contain;background:#09111f;"></video>'
+        : toVideoEmbedHtml(s);
+      return '<div class="ratio-stage-bg' + (isPortrait ? '' : ' is-wide') + '"><div class="video-frame-wrap universal-video-wrap ' + rc + '">' + inner + '</div></div>';
+    }
+    return '<img src="' + escapeHtml(s) + '" alt="' + escapeHtml(alt || '') + '"' + (editAttr ? ' data-edit-img="' + escapeHtml(editAttr) + '"' : '') + (aspectRatio && aspectRatio !== 'auto' ? ' style="aspect-ratio:' + escapeHtml(String(aspectRatio).replace(':', '/')) + ';object-fit:cover;width:100%;"' : '') + ' />';
   }
 
   /* Persistent IndexedDB Video Store (instant direct-from-device playback offline & online!) */
@@ -2486,8 +2946,49 @@
       });
     });
   }
+  function detectAndApplyVideoRatio(vid) {
+    if (!vid || !vid.videoWidth || !vid.videoHeight) return;
+    var r = vid.videoWidth / vid.videoHeight;
+    var ratioKey = '16:9', cssRatio = '16 / 9', cls = 'ratio-16-9', maxW = '';
+    if (r < 0.72) { ratioKey = '9:16'; cssRatio = '9 / 16'; cls = 'ratio-9-16'; maxW = '360px'; }
+    else if (r < 0.9) { ratioKey = '4:5'; cssRatio = '4 / 5'; cls = 'ratio-4-5'; maxW = '440px'; }
+    else if (r < 1.15) { ratioKey = '1:1'; cssRatio = '1 / 1'; cls = 'ratio-1-1'; maxW = '520px'; }
+    else if (r < 1.55) { ratioKey = '4:3'; cssRatio = '4 / 3'; cls = 'ratio-4-3'; maxW = ''; }
+    else if (r >= 2.0) { ratioKey = '21:9'; cssRatio = '21 / 9'; cls = 'ratio-21-9'; maxW = ''; }
+    var wrap = vid.closest('.universal-video-wrap');
+    if (wrap) {
+      wrap.classList.remove('ratio-16-9', 'ratio-9-16', 'ratio-4-5', 'ratio-1-1', 'ratio-4-3', 'ratio-21-9', 'ratio-auto');
+      wrap.classList.add(cls);
+      wrap.style.aspectRatio = cssRatio;
+      wrap.style.maxWidth = maxW;
+      wrap.style.margin = maxW ? '0 auto' : '';
+    }
+    var stage = vid.closest('.ratio-stage-bg');
+    if (stage) stage.classList.toggle('is-wide', r >= 1.15);
+    var mat = vid.closest('.jitter-mat');
+    if (mat) { mat.style.aspectRatio = cssRatio; mat.style.maxWidth = maxW ? '100%' : ''; }
+    var win = vid.closest('.mac-window');
+    if (win) {
+      var titleEl = win.querySelector('.window-title');
+      if (titleEl && !titleEl.getAttribute('data-ratio-tagged')) {
+        titleEl.setAttribute('data-ratio-tagged', '1');
+        var curTxt = titleEl.textContent || '';
+        if (!/\b(9:16|16:9|4:5|1:1|4:3|21:9)\b/.test(curTxt)) {
+          titleEl.textContent = curTxt + ' · ' + ratioKey + (ratioKey === '9:16' ? ' REEL' : '');
+        }
+      }
+    }
+    vid.style.objectFit = 'cover';
+  }
+
   function hydrateLocalMedia(scope) {
     var root = scope || document;
+    root.querySelectorAll('video').forEach(function (v) {
+      if (v.getAttribute('data-ratio-bound') === '1') return;
+      v.setAttribute('data-ratio-bound', '1');
+      if (v.readyState >= 1) detectAndApplyVideoRatio(v);
+      v.addEventListener('loadedmetadata', function () { detectAndApplyVideoRatio(v); });
+    });
     var nodes = root.querySelectorAll('video[data-local-vid]');
     if (!nodes.length) return;
     openVideoDb().then(function (db) {
@@ -2563,8 +3064,8 @@
     var hasHeroVid = Boolean(project.videoUrl) || isVideoSource(project.cover);
     var heroSrc = project.videoUrl || project.cover;
     var mediaBody = hasHeroVid
-      ? '<div class="mac-window">' + windowBar(project.filename || project.slug + '.mp4') + renderUniversalMediaHtml(heroSrc, project.name, '') + '</div>'
-      : '<a class="mac-window project-preview-window" href="project.html?slug=' + encodeURIComponent(project.slug) + '">' + windowBar(project.filename || project.slug + '.png') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div><span class="work-hover-pill">view case study ↗</span></a>';
+      ? '<div class="mac-window">' + windowBar(project.filename || project.slug + '.mp4') + renderUniversalMediaHtml(heroSrc, project.name, '', project.aspectRatio) + '</div>'
+      : '<a class="mac-window project-preview-window" href="project.html?slug=' + encodeURIComponent(project.slug) + '">' + windowBar(project.filename || project.slug + '.png') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover"' + (project.aspectRatio && project.aspectRatio !== 'auto' ? ' style="aspect-ratio:' + escapeHtml(String(project.aspectRatio).replace(':', '/')) + ';object-fit:cover;width:100%;"' : '') + ' /></div><span class="work-hover-pill">view case study ↗</span></a>';
     var behanceBtn = project.behanceUrl
       ? '<a class="behance-pill-link" href="' + escapeHtml(project.behanceUrl) + '" target="_blank" rel="noopener"><span class="be-mark">Bē</span>show in Behance ↗</a>'
       : '';
@@ -2581,8 +3082,15 @@
   }
 
   function customBlocksSectionHtml(data) {
-    var blocks = data.customBlocks || [];
-    var items = blocks.map(function (b, idx) {
+    var allBlocks = data.customBlocks || [];
+    var pageKey = currentBlockPageKey();
+    var matched = [];
+    allBlocks.forEach(function (b, idx) {
+      var owner = b.targetPage || 'home';
+      if (owner === pageKey) matched.push({ b: b, idx: idx });
+    });
+    var items = matched.map(function (entry) {
+      var b = entry.b, idx = entry.idx;
       var inner = '';
       var styleParts = [];
       if (b.offsetX || b.offsetY) styleParts.push('transform:translate(' + (Number(b.offsetX) || 0) + 'px,' + (Number(b.offsetY) || 0) + 'px)');
@@ -2620,9 +3128,9 @@
     }).join('');
 
     return (
-      '<section class="section" id="custom-blocks" style="' + (blocks.length ? '' : 'padding:28px 0;') + '">' +
+      '<section class="section" id="custom-blocks" style="' + (matched.length ? '' : 'padding:28px 0;') + '">' +
       '  <div class="container">' +
-      (blocks.length ? '<div class="custom-blocks-wrap">' + items + '</div>' : '') +
+      (matched.length ? '<div class="custom-blocks-wrap">' + items + '</div>' : '') +
       '    <div class="edit-add-row">' +
       '      <span style="font-size:12px;color:var(--muted);font-weight:500;">+ add element:</span>' +
       '      <button type="button" class="add-pill" data-add-block="heading">+ text</button>' +
@@ -3011,12 +3519,199 @@
   }
 
   /* ---------- Page Renderers ---------- */
+  function motionMediaTag(src, alt, isVid, extraAttrs) {
+    var s = String(src || '').trim();
+    if (isVid && !/youtube|vimeo/i.test(s)) {
+      if (s.indexOf('local-vid://') === 0) {
+        return '<video data-local-vid="' + escapeHtml(s.slice('local-vid://'.length)) + '" muted loop playsinline preload="metadata"' + (extraAttrs || '') + '></video>';
+      }
+      return '<video src="' + escapeHtml(s) + '" muted loop playsinline preload="metadata"' + (extraAttrs || '') + '></video>';
+    }
+    return '<img src="' + escapeHtml(s) + '" alt="' + escapeHtml(alt || '') + '" loading="lazy"' + (extraAttrs || '') + ' />';
+  }
+
+  function renderKineticTemplateHtml(items, tpl, key, headingText) {
+    if (!items || !items.length) return '<p style="text-align:center;color:var(--muted);padding:24px;">No media added yet — click <strong>+ add media</strong> below to upload images, GIFs or videos!</p>';
+    if (tpl === 'oracle') {
+      return '<div class="oracle-deck">' + items.map(function (it, i) {
+        var backDesc = it.note || ('Interactive showcase card #' + (i + 1) + ' — hover or click to flip back.');
+        return '<div class="oracle-card" style="animation-delay:' + (i * 0.14) + 's;" tabindex="0">' +
+          '<div class="oracle-inner">' +
+          '  <div class="oracle-front">' + motionMediaTag(it.src, it.title, it.isVideo) + '<div class="oracle-front-cap"><span>' + escapeHtml(it.cat || 'CARD ' + String(i + 1).padStart(2, '0')) + '</span><strong>' + escapeHtml(it.title || 'Project') + '</strong></div></div>' +
+          '  <div class="oracle-back"><small>' + escapeHtml(it.cat || 'DETAIL') + '</small><h3>' + escapeHtml(it.title || 'Work') + '</h3><p>' + escapeHtml(backDesc) + '</p>' + (it.href ? '<a class="pill-btn primary small" href="' + escapeHtml(it.href) + '">open work →</a>' : '') + '</div>' +
+          '</div></div>';
+      }).join('') + '</div>';
+    }
+    if (tpl === 'showreel') {
+      var slides = items.map(function (it, i) {
+        return '<div class="srk-slide' + (i === 0 ? ' active' : '') + '" data-srk-idx="' + i + '">' +
+          motionMediaTag(it.src, it.title, it.isVideo, ' autoplay') +
+          '<div class="srk-overlay"><span class="srk-kicker">' + String(i + 1).padStart(2, '0') + ' / ' + String(items.length).padStart(2, '0') + ' · ' + escapeHtml(it.cat || 'SHOWREEL') + '</span><h3 class="srk-title">' + escapeHtml(it.title || headingText || 'Showreel') + '</h3>' + (it.href ? '<a class="srk-open" href="' + escapeHtml(it.href) + '">view case study →</a>' : '') + '</div>' +
+          '</div>';
+      }).join('');
+      return '<div class="srk-stage" data-srk-root="' + escapeHtml(key || 'srk') + '">' +
+        slides +
+        '<div class="srk-progress"><i data-srk-bar></i></div>' +
+        '<div class="srk-controls"><button type="button" data-srk-prev>‹</button><button type="button" data-srk-toggle>❚❚</button><button type="button" data-srk-next>›</button></div>' +
+        '</div>';
+    }
+    if (tpl === 'wipe') {
+      return '<div class="wipe-grid">' + items.map(function (it, i) {
+        var tag = it.href ? 'a' : 'div';
+        var hrefAttr = it.href ? ' href="' + escapeHtml(it.href) + '"' : '';
+        return '<' + tag + ' class="wipe-card" style="animation-delay:' + (i * 0.1) + 's;"' + hrefAttr + '>' +
+          '<div class="wipe-frame">' + motionMediaTag(it.src, it.title, it.isVideo) + '<span class="wipe-ribbon"></span></div>' +
+          '<div class="wipe-meta"><strong>' + escapeHtml(it.title || ('Clip ' + (i + 1))) + '</strong><span>' + escapeHtml(it.cat || '') + '</span></div>' +
+          '</' + tag + '>';
+      }).join('') + '</div>';
+    }
+    if (tpl === 'shutter') {
+      return '<div class="shutter-grid">' + items.map(function (it, i) {
+        return '<div class="shutter-card" tabindex="0">' +
+          '<div class="shutter-media">' + motionMediaTag(it.src, it.title, it.isVideo) + '</div>' +
+          '<div class="shutter-leaf is-left"><span>' + String(i + 1).padStart(2, '0') + '</span></div>' +
+          '<div class="shutter-leaf is-right"><strong>' + escapeHtml(it.title || 'Hover / Tap') + '</strong></div>' +
+          (it.href ? '<a class="shutter-link" href="' + escapeHtml(it.href) + '">open ↗</a>' : '') +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    if (tpl === 'orbit') {
+      return '<div class="orbit-stage" data-orbit-root="' + escapeHtml(key || 'orb') + '">' +
+        '<div class="orbit-ring">' + items.map(function (it, i) {
+          return '<div class="orbit-item" data-orb-idx="' + i + '" data-orb-href="' + escapeHtml(it.href || '') + '">' + motionMediaTag(it.src, it.title, it.isVideo) + '<div class="orbit-cap"><strong>' + escapeHtml(it.title || ('Item ' + (i + 1))) + '</strong></div></div>';
+        }).join('') + '</div>' +
+        '<div class="orbit-nav"><button type="button" data-orb-prev>←</button><span>Click to orbit &amp; focus</span><button type="button" data-orb-next>→</button></div>' +
+        '</div>';
+    }
+    if (tpl === 'bento') {
+      return '<div class="bento-showcase-grid">' + items.map(function (it, i) {
+        var tag = it.href ? 'a' : 'div';
+        var hrefAttr = it.href ? ' href="' + escapeHtml(it.href) + '"' : '';
+        return '<' + tag + ' class="bento-tile' + (i === 0 ? ' is-hero' : '') + '"' + hrefAttr + '>' +
+          motionMediaTag(it.src, it.title, it.isVideo) +
+          '<div class="bento-cap"><span>' + escapeHtml(it.cat || 'WORK') + '</span><strong>' + escapeHtml(it.title || ('Frame ' + (i + 1))) + '</strong></div>' +
+          '</' + tag + '>';
+      }).join('') + '</div>';
+    }
+    if (tpl === 'filmstrip') {
+      return '<div class="filmstrip-wrap"><div class="filmstrip-track">' + items.concat(items).map(function (it, i) {
+        var tag = it.href ? 'a' : 'div';
+        var hrefAttr = it.href ? ' href="' + escapeHtml(it.href) + '"' : '';
+        return '<' + tag + ' class="filmstrip-frame"' + hrefAttr + '>' + motionMediaTag(it.src, it.title, it.isVideo, ' autoplay') + '<span>' + escapeHtml(it.title || ('Frame ' + (i + 1))) + '</span></' + tag + '>';
+      }).join('') + '</div></div>';
+    }
+    if (tpl === 'polaroid') {
+      return '<div class="polaroid-grid">' + items.map(function (it, i) {
+        var rot = ((i % 2 === 0 ? -1 : 1) * (1.8 + (i % 3) * 1.1)).toFixed(1);
+        var tag = it.href ? 'a' : 'div';
+        var hrefAttr = it.href ? ' href="' + escapeHtml(it.href) + '"' : '';
+        return '<' + tag + ' class="polaroid-card" style="--p-rot:' + rot + 'deg;"' + hrefAttr + '>' +
+          '<div class="polaroid-photo">' + motionMediaTag(it.src, it.title, it.isVideo) + '</div>' +
+          '<div class="polaroid-cap">' + escapeHtml(it.title || ('Snapshot ' + (i + 1))) + '</div>' +
+          '</' + tag + '>';
+      }).join('') + '</div>';
+    }
+    if (tpl === 'brandboard') {
+      return '<div class="brand-board-grid">' + items.map(function (it, i) {
+        var mod = i % 3;
+        var modeCls = mod === 0 ? 'is-dark' : (mod === 1 ? 'is-light' : 'is-amber');
+        return '<div class="brand-board-tile ' + modeCls + '">' +
+          '<div class="bb-media">' + motionMediaTag(it.src, it.title, it.isVideo) + '</div>' +
+          '<div class="bb-meta"><small>' + (mod === 0 ? 'DARK CONTRAST' : (mod === 1 ? 'CLEAN LIGHT' : 'BRAND ACCENT')) + '</small><strong>' + escapeHtml(it.title || ('Logo ' + (i + 1))) + '</strong></div>' +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    if (tpl === 'mockups') {
+      return '<div class="mockup-stage-grid">' + items.map(function (it, i) {
+        var styleCls = i % 3 === 0 ? 'is-card' : (i % 3 === 1 ? 'is-device' : 'is-poster');
+        return '<div class="mockup-wrap"><div class="mockup-shell ' + styleCls + '">' +
+          motionMediaTag(it.src, it.title, it.isVideo) +
+          '</div><div class="mockup-cap">' + (i % 3 === 0 ? 'Card Mockup' : (i % 3 === 1 ? 'Mobile Mockup' : 'Print Poster')) + ' · ' + escapeHtml(it.title || ('Item ' + (i + 1))) + '</div></div>';
+      }).join('') + '</div>';
+    }
+    if (tpl === 'split') {
+      return '<div class="editorial-split-list">' + items.map(function (it, i) {
+        return '<div class="editorial-split-row' + (i % 2 === 1 ? ' is-rev' : '') + '">' +
+          '<div class="editorial-split-media">' + motionMediaTag(it.src, it.title, it.isVideo) + '</div>' +
+          '<div class="editorial-split-copy"><small>' + String(i + 1).padStart(2, '0') + ' · ' + escapeHtml(it.cat || 'SHOWCASE') + '</small><h3>' + escapeHtml(it.title || ('Feature ' + (i + 1))) + '</h3><p>' + escapeHtml(it.note || 'Clean alternating editorial frame.') + '</p>' + (it.href ? '<a class="pill-btn primary small" href="' + escapeHtml(it.href) + '">view work →</a>' : '') + '</div>' +
+          '</div>';
+      }).join('') + '</div>';
+    }
+    return '';
+  }
+
+  function bindKineticControls(scope) {
+    if (!scope) return;
+    scope.querySelectorAll('.oracle-card').forEach(function (card) {
+      card.onclick = function (e) { if (!e.target.closest('a')) card.classList.toggle('is-flipped'); };
+    });
+    scope.querySelectorAll('.shutter-card').forEach(function (card) {
+      card.onclick = function (e) { if (!e.target.closest('a')) card.classList.toggle('is-open'); };
+    });
+    scope.querySelectorAll('[data-srk-root]').forEach(function (stage) {
+      if (stage._srkTimer) clearInterval(stage._srkTimer);
+      var slides = Array.prototype.slice.call(stage.querySelectorAll('.srk-slide'));
+      var bar = stage.querySelector('[data-srk-bar]');
+      var tog = stage.querySelector('[data-srk-toggle]');
+      var cur = 0, playing = true, pct = 0;
+      function show(i) {
+        cur = (i + slides.length) % slides.length; pct = 0;
+        slides.forEach(function (sl, idx) {
+          sl.classList.toggle('active', idx === cur);
+          var v = sl.querySelector('video');
+          if (v) { if (idx === cur) v.play().catch(function () {}); else v.pause(); }
+        });
+      }
+      var prev = stage.querySelector('[data-srk-prev]');
+      var next = stage.querySelector('[data-srk-next]');
+      if (prev) prev.onclick = function () { show(cur - 1); };
+      if (next) next.onclick = function () { show(cur + 1); };
+      if (tog) tog.onclick = function () { playing = !playing; tog.textContent = playing ? '❚❚' : '▶'; };
+      stage._srkTimer = setInterval(function () {
+        if (!document.body.contains(stage)) { clearInterval(stage._srkTimer); return; }
+        if (!playing || slides.length < 2) return;
+        pct += 4;
+        if (bar) bar.style.width = Math.min(100, pct) + '%';
+        if (pct >= 100) show(cur + 1);
+      }, 180);
+    });
+    scope.querySelectorAll('[data-orbit-root]').forEach(function (stage) {
+      var cards = Array.prototype.slice.call(stage.querySelectorAll('.orbit-item'));
+      if (!cards.length) return;
+      var cur = 0;
+      function layout() {
+        var n = cards.length;
+        cards.forEach(function (c, i) {
+          var ang = ((i - cur) / n) * Math.PI * 2;
+          var x = Math.sin(ang) * (window.innerWidth < 680 ? 120 : 230);
+          var z = Math.cos(ang) * 140 - 40;
+          var scale = Math.max(0.62, 0.72 + (Math.cos(ang) + 1) * 0.16);
+          c.style.transform = 'translate3d(' + Math.round(x) + 'px,' + Math.round(Math.sin(ang * 2) * 14) + 'px,' + Math.round(z) + 'px) scale(' + scale.toFixed(2) + ')';
+          c.style.zIndex = String(Math.round((Math.cos(ang) + 2) * 10));
+          c.style.opacity = String(Math.max(0.35, 0.45 + (Math.cos(ang) + 1) * 0.28));
+          c.classList.toggle('is-front', i === cur);
+          var v = c.querySelector('video');
+          if (v) { if (i === cur) v.play().catch(function () {}); else v.pause(); }
+        });
+      }
+      cards.forEach(function (c, i) {
+        c.onclick = function () {
+          if (i === cur) { var h = c.getAttribute('data-orb-href'); if (h) window.location.href = h; }
+          else { cur = i; layout(); }
+        };
+      });
+      var prev = stage.querySelector('[data-orb-prev]');
+      var next = stage.querySelector('[data-orb-next]');
+      if (prev) prev.onclick = function () { cur = (cur - 1 + cards.length) % cards.length; layout(); };
+      if (next) next.onclick = function () { cur = (cur + 1) % cards.length; layout(); };
+      layout();
+    });
+  }
+
   function renderFanHtml(items, prefix) {
     if (!items.length) return '<p style="text-align:center;color:var(--muted);">no works match.</p>';
     var cards = items.map(function (it, i) {
-      var media = it.isVideo
-        ? '<video src="' + escapeHtml(it.src) + '" muted loop playsinline preload="metadata"></video>'
-        : '<img src="' + escapeHtml(it.src) + '" alt="' + escapeHtml(it.title) + '" loading="lazy" />';
+      var media = motionMediaTag(it.src, it.title, it.isVideo);
       return '<div class="fan-card" data-fan-idx="' + i + '" data-fan-href="' + escapeHtml(it.href || '') + '">' +
         media +
         '<div class="fan-card__play">▶</div>' +
@@ -3083,9 +3778,7 @@
       return doubled.map(function (it) {
         var tag = it.href ? 'a' : 'div';
         var hrefAttr = it.href ? ' href="' + escapeHtml(it.href) + '"' : '';
-        var media = it.isVideo
-          ? '<video src="' + escapeHtml(it.src) + '" muted loop autoplay playsinline preload="metadata"></video>'
-          : '<img src="' + escapeHtml(it.src) + '" alt="' + escapeHtml(it.title || '') + '" loading="lazy" />';
+        var media = motionMediaTag(it.src, it.title || '', it.isVideo, ' autoplay');
         return '<' + tag + ' class="dmq-card"' + hrefAttr + '>' + media + (it.title ? '<span class="dmq-card__cap">' + escapeHtml(it.title) + '</span>' : '') + '</' + tag + '>';
       }).join('');
     }
@@ -3115,8 +3808,229 @@
     });
   }
 
+  var DEFAULT_SHOWCASE_SECTIONS = [
+    { id: 'sec-vid', tag: 'VIDEO & REEL SHOWCASE', title: '3D Fan Video Stage', subtitle: 'Dedicated video & motion reel stage — supports 16:9, 9:16 Reels, 4:5, 1:1 & local device uploads.', source: 'videos', template: 'fan', theme: 'navy', enabled: true },
+    { id: 'sec-img', tag: 'CREATIVE PHOTOS & POSTERS', title: 'Dual-Row Creative Marquee', subtitle: 'Dedicated showcase for graphics, posters, GIFs & brand creatives — hover to pause.', source: 'photos', template: 'marquee', theme: 'navy', enabled: true },
+    { id: 'sec-grid', tag: 'CREATIVE ARCHIVE GRID', title: 'Graphic & Brand Projects', subtitle: 'Jitter-inspired 3:2 grid — every ratio preserved cleanly, click to open.', source: 'all', template: 'jitter', theme: 'cream', enabled: true }
+  ];
+
+  function getShowcaseSections(d) {
+    var wp = (d && d.worksPage) || {};
+    return Array.isArray(wp.sections) ? wp.sections : deepClone(DEFAULT_SHOWCASE_SECTIONS);
+  }
+
+  function renderSingleTemplateHtml(pool, allProjects, tpl, key) {
+    var mode = tpl || 'jitter';
+    if (mode === 'oracle' || mode === 'showreel' || mode === 'wipe' || mode === 'shutter' || mode === 'orbit' || mode === 'bento' || mode === 'filmstrip' || mode === 'polaroid' || mode === 'split' || mode === 'brandboard' || mode === 'mockups') {
+      return renderKineticTemplateHtml(pool.map(function (p) {
+        return { src: p.videoUrl || p.cover, isVideo: Boolean(p.videoUrl) || isVideoSource(p.cover), title: p.name, cat: p.category || ((p.tags || [])[0] || p.year || 'WORK'), note: p.summary || p.tagline || '', href: 'project.html?slug=' + encodeURIComponent(p.slug) };
+      }), mode, key || mode, '');
+    }
+    if (mode === 'fan') {
+      return renderFanHtml(pool.map(function (p) {
+        return { src: p.videoUrl || p.cover, isVideo: Boolean(p.videoUrl) || isVideoSource(p.cover), title: p.name, cat: (p.aspectRatio ? p.aspectRatio + ' · ' : '') + (p.category || ((p.tags || [])[0] || p.year || 'WORK')), href: 'project.html?slug=' + encodeURIComponent(p.slug) };
+      }), key || 'sec-fan');
+    }
+    if (mode === 'marquee') {
+      return renderDualMarqueeHtml(pool.map(function (p) {
+        return { src: p.videoUrl || p.cover, isVideo: Boolean(p.videoUrl) || isVideoSource(p.cover), title: p.name, href: 'project.html?slug=' + encodeURIComponent(p.slug) };
+      }));
+    }
+    if (mode === 'jitter') {
+      var jCards = pool.map(function (p) {
+        var ratioCss = p.aspectRatio && p.aspectRatio !== 'auto' ? String(p.aspectRatio).replace(':', '/') : '3 / 2';
+        var src = p.videoUrl || p.cover;
+        var isVid = Boolean(p.videoUrl) || isVideoSource(p.cover);
+        var media = isVid && !/youtube|vimeo/i.test(src)
+          ? (src.indexOf('local-vid://') === 0
+              ? '<video data-local-vid="' + escapeHtml(src.slice('local-vid://'.length)) + '" muted loop playsinline preload="metadata"></video>'
+              : '<video src="' + escapeHtml(src) + '" muted loop playsinline preload="metadata"></video>')
+          : '<img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" loading="lazy" />';
+        return '<a class="hs-archive-card jitter-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
+          '<div class="hs-archive-media" style="aspect-ratio:' + escapeHtml(ratioCss) + ';">' + media + '</div>' +
+          '<div class="hs-archive-body"><div><small>' + escapeHtml(p.category || (p.tags || []).slice(0, 2).join(' · ') || p.year || 'WORK') + (p.aspectRatio ? ' · ' + escapeHtml(p.aspectRatio) : '') + '</small><strong>' + escapeHtml(p.name) + '</strong></div><span class="hs-archive-arrow">↗</span></div>' +
+          '</a>';
+      }).join('');
+      return '<div class="jitter-grid" style="max-width:100%;">' + (jCards || '<p style="text-align:center;color:var(--muted);">no works yet.</p>') + '</div>';
+    }
+    if (mode === 'masonry') {
+      var mCards = pool.map(function (p) {
+        var src = p.videoUrl || p.cover;
+        var isVid = Boolean(p.videoUrl) || isVideoSource(p.cover);
+        var media = isVid && !/youtube|vimeo/i.test(src)
+          ? '<video src="' + escapeHtml(src) + '" muted loop autoplay playsinline preload="metadata"></video>'
+          : '<img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" loading="lazy" />';
+        return '<a class="masonry-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' + media + '<div class="masonry-card__foot"><strong>' + escapeHtml(p.name) + '</strong><small>' + escapeHtml(p.category || p.year || '') + '</small></div></a>';
+      }).join('');
+      return '<div class="masonry-media-grid">' + (mCards || '<p style="text-align:center;color:var(--muted);">no works yet.</p>') + '</div>';
+    }
+    if (mode === 'folder-grid') {
+      var folders = pool.map(function (p) {
+        var idx = allProjects.indexOf(p);
+        return '<div class="edit-host">' + chipBar('project', idx, false) +
+          '<a class="work-folder-card" href="project.html?slug=' + encodeURIComponent(p.slug) + '">' +
+          '  <div class="work-folder-stack"><div class="work-folder-peek"><img src="' + escapeHtml(p.cover) + '" alt="' + escapeHtml(p.name) + '" /></div><div class="work-folder-front"></div></div>' +
+          '  <strong>' + escapeHtml(p.name) + '</strong>' +
+          '  <small>' + escapeHtml((p.tags || []).slice(0, 2).join(' · ')) + (p.year ? ' · ' + escapeHtml(p.year) : '') + '</small>' +
+          '</a></div>';
+      }).join('');
+      return '<div class="work-folder-grid">' + folders + '</div>';
+    }
+    if (mode === 'carousel') {
+      var cEntries = pool.map(function (p) { return projectEntryHtml(p, allProjects.indexOf(p)); }).join('');
+      return '<div class="work-carousel-shell"><div class="project-list layout-carousel" id="work-carousel-track">' + cEntries + '</div><div class="carousel-nav-row"><button type="button" class="carousel-arrow-btn" id="car-prev" aria-label="Previous work">‹</button><button type="button" class="carousel-arrow-btn" id="car-next" aria-label="Next work">›</button></div></div>';
+    }
+    return '<div class="project-list">' + pool.map(function (p) { return projectEntryHtml(p, allProjects.indexOf(p)); }).join('') + '</div>';
+  }
+
   function renderWorksCollectionHtml(list, allProjects, layout) {
-    var mode = layout || 'stack';
+    var mode = layout || 'hybrid';
+    if (mode === 'oracle' || mode === 'showreel' || mode === 'wipe' || mode === 'shutter' || mode === 'orbit' || mode === 'bento' || mode === 'filmstrip' || mode === 'polaroid' || mode === 'split' || mode === 'brandboard' || mode === 'mockups') {
+      return renderKineticTemplateHtml(list.map(function (p) {
+        return { src: p.videoUrl || p.cover, isVideo: Boolean(p.videoUrl) || isVideoSource(p.cover), title: p.name, cat: p.category || ((p.tags || [])[0] || p.year || 'WORK'), note: p.summary || p.tagline || '', href: 'project.html?slug=' + encodeURIComponent(p.slug) };
+      }), mode, 'works-' + mode, 'Showreel');
+    }
+    if (mode === 'hybrid') {
+      function isVideoProj(p) {
+        if (p.showcaseGroup === 'videos') return true;
+        if (p.showcaseGroup === 'photos' || p.showcaseGroup === 'archive') return false;
+        var cat = String(p.category || '').toLowerCase();
+        var tags = (p.tags || []).join(' ').toLowerCase();
+        return Boolean(p.videoUrl) || isVideoSource(p.cover) || /video|reel|motion|edit/.test(cat) || /video|reel|motion/.test(tags);
+      }
+      function isPhotoProj(p) {
+        if (p.showcaseGroup === 'photos') return true;
+        if (p.showcaseGroup === 'videos' || p.showcaseGroup === 'archive') return false;
+        return !isVideoProj(p);
+      }
+      var curD = loadData();
+      // Continuous Alternating Curved Chapter Sheets (exact match to himal-portfolio reference screenshots!)
+      if (currentPage() === 'work' && (!window.__dsActiveWorkCat || window.__dsActiveWorkCat === 'all')) {
+        var chList = getChapterCategories(curD);
+        var tocItems = (curD.contents && Array.isArray(curD.contents.items)) ? curD.contents.items : [];
+        var chTpls = (curD.worksPage && curD.worksPage.chapterTemplates) || {};
+        var chWords = ['ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'];
+        var chOpts = [['stage', 'Featured Stage (Tabs)'], ['reels', '4-Col Vertical Reels'], ['brandboard', 'Brand Identity Board'], ['mockups', '3D Mockup Stage'], ['fan', '3D Fan'], ['marquee', 'Dual Marquee'], ['bento', 'Bento Spotlight'], ['filmstrip', 'Filmstrip'], ['polaroid', 'Polaroid Deck'], ['split', 'Editorial Split'], ['oracle', 'Oracle Flip'], ['showreel', 'Showreel FX'], ['wipe', 'Vector Wipe'], ['shutter', 'Split Shutter'], ['orbit', 'Swirl Orbit'], ['jitter', 'Swiss Grid'], ['masonry', 'Masonry'], ['carousel', 'Carousel'], ['stack', 'Classic Stack']];
+        function splitEditorialTitle(raw) {
+          var s = String(raw || '').trim();
+          var ampIdx = s.indexOf('&');
+          if (ampIdx > 0) return '<strong>' + escapeHtml(s.slice(0, ampIdx).trim()) + '</strong> <em>' + escapeHtml(s.slice(ampIdx).trim()) + '</em>';
+          var parts = s.split(/\s+/);
+          if (parts.length >= 3) {
+            var cut = Math.ceil(parts.length / 2);
+            return '<strong>' + escapeHtml(parts.slice(0, cut).join(' ')) + '</strong> <em>' + escapeHtml(parts.slice(cut).join(' ')) + '</em>';
+          }
+          if (parts.length === 2) return '<strong>' + escapeHtml(parts[0]) + '</strong> <em>' + escapeHtml(parts[1]) + '</em>';
+          return '<strong>' + escapeHtml(s) + '</strong>';
+        }
+        var sheetBlocks = chList.map(function (chName, ci) {
+          var num = String(ci + 1).padStart(2, '0');
+          var chWord = 'CHAPTER ' + (chWords[ci] || num);
+          var tocMatch = tocItems.find(function (it) { return String(it.title || '').toLowerCase() === String(chName || '').toLowerCase(); }) || {};
+          var chSub = tocMatch.summary || 'Curated works, videos, reels & brand visuals inside this chapter.';
+          var chPool = list.filter(function (p) { return projectMatchesCategory(p, chName); });
+          var defaultTpl = (ci % 2 === 1) ? 'stage' : (ci === 2 ? 'reels' : (ci === 0 ? 'fan' : 'bento'));
+          var chTpl = chTpls[chName] || defaultTpl;
+          var selHtml = chOpts.map(function (o) { return '<option value="' + o[0] + '"' + (chTpl === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+          var isNavy = (ci % 2 === 1);
+          var bodyHtml = '';
+          if (!chPool.length) {
+            bodyHtml = '<div class="cs-empty-stage"><span>No works in <strong>' + escapeHtml(chName) + '</strong> yet — add your first project to fill this chapter.</span><button type="button" class="pill-btn primary small" data-ch-add="' + escapeHtml(chName) + '">+ add ' + escapeHtml(chName) + ' work</button></div>';
+          } else if (chTpl === 'stage') {
+            var activeP = chPool[0];
+            var pills = chPool.map(function (pr, pi) {
+              return '<button type="button" class="cs-stage-pill' + (pi === 0 ? ' active' : '') + '" data-stage-pick="' + ci + '" data-stage-idx="' + pi + '">' + escapeHtml(pr.name) + '</button>';
+            }).join('');
+            var frames = chPool.map(function (pr, pi) {
+              var src = pr.videoUrl || pr.cover;
+              var isVid = Boolean(pr.videoUrl) || isVideoSource(pr.cover);
+              return '<a class="cs-stage-slide' + (pi === 0 ? ' active' : '') + '" href="project.html?slug=' + encodeURIComponent(pr.slug) + '" data-stage-slide="' + ci + '-' + pi + '" data-stage-title="' + escapeHtml(pr.tagline || pr.name) + '" data-stage-cat="' + escapeHtml(pr.category || chName) + '">' +
+                (isVid ? motionMediaTag(src, pr.name, true, ' controls') : '<img src="' + escapeHtml(pr.cover) + '" alt="' + escapeHtml(pr.name) + '" loading="lazy" />') +
+                '</a>';
+            }).join('');
+            bodyHtml = '<div class="cs-nested-stage" data-stage-root="' + ci + '">' +
+              '  <div class="cs-stage-topbar">' +
+              '    <div class="cs-stage-label"><i class="cs-stage-dot"></i><span data-stage-cat-lbl>' + escapeHtml(activeP.category || chName) + '</span><b>·</b><strong data-stage-title-lbl>' + escapeHtml(activeP.tagline || activeP.name) + '</strong></div>' +
+              '    <div class="cs-stage-pills">' + pills + '</div>' +
+              '  </div>' +
+              '  <div class="cs-stage-frame">' + frames + '</div>' +
+              '</div>';
+          } else if (chTpl === 'reels') {
+            bodyHtml = '<div class="cs-reels-grid">' + chPool.map(function (pr) {
+              var src = pr.videoUrl || pr.cover;
+              var isVid = Boolean(pr.videoUrl) || isVideoSource(pr.cover);
+              return '<a class="cs-reel-card" href="project.html?slug=' + encodeURIComponent(pr.slug) + '">' +
+                (isVid ? motionMediaTag(src, pr.name, true) : '<img src="' + escapeHtml(pr.cover) + '" alt="' + escapeHtml(pr.name) + '" loading="lazy" />') +
+                '<span class="cs-reel-dur">' + escapeHtml(pr.duration || pr.year || 'REEL') + '</span>' +
+                '<span class="cs-reel-play" aria-hidden="true">▶</span>' +
+                '<div class="cs-reel-cap"><strong>' + escapeHtml(pr.name) + '</strong></div>' +
+                '</a>';
+            }).join('') + '</div>';
+          } else {
+            bodyHtml = renderSingleTemplateHtml(chPool, allProjects, chTpl, 'ch-' + ci);
+          }
+          var winSlug = num + '-' + String(chName || 'chapter').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.app';
+          return '<section class="cs-chapter-sheet cs-mac-win ' + (isNavy ? 'is-navy' : 'is-cream') + '" id="ch-sheet-' + num + '">' +
+            '  <div class="cs-mac-titlebar">' +
+            '    <div class="traffic-lights"><span class="tl-red"></span><span class="tl-yellow"></span><span class="tl-green"></span></div>' +
+            '    <a class="cs-mac-filename" href="work.html?tag=' + encodeURIComponent(chName) + '">' + escapeHtml(winSlug) + '</a>' +
+            '    <div class="cs-sheet-tools">' +
+            '      <select data-ch-tpl="' + escapeHtml(chName) + '" title="Switch chapter template">' + selHtml + '</select>' +
+            '      <button type="button" class="ch-add-btn" data-ch-add="' + escapeHtml(chName) + '">+ add work</button>' +
+            '    </div>' +
+            '  </div>' +
+            '  <div class="cs-sheet-inner">' +
+            '    <div class="cs-sheet-head">' +
+            '      <div class="cs-head-left">' +
+            '        <div class="cs-kicker"><span class="cs-num">' + num + '</span><span class="cs-pill">' + chWord + '</span></div>' +
+            '        <h2 class="cs-title">' + splitEditorialTitle(chName) + '</h2>' +
+            '      </div>' +
+            '      <p class="cs-sub">' + escapeHtml(chSub) + '</p>' +
+            '    </div>' +
+            '    <div class="cs-sheet-content">' + bodyHtml + '</div>' +
+            '  </div>' +
+            '</section>';
+        }).join('');
+        return '<div class="cs-chapters-flow">' + sheetBlocks + '</div>';
+      }
+      var sections = getShowcaseSections(curD);
+      var visibleIdx = 0;
+      var blocks = sections.map(function (sec, si) {
+        if (sec.enabled === false) return '';
+        visibleIdx++;
+        var num = String(visibleIdx).padStart(2, '0');
+        var vList = list.filter(isVideoProj);
+        var pList = list.filter(isPhotoProj);
+        var pool = sec.source === 'videos' ? vList
+          : sec.source === 'photos' ? pList
+          : list;
+        var isMarq = sec.template === 'marquee';
+        var isNavy = sec.theme !== 'cream';
+        var tplOpts = [['marquee', 'Dual Marquee'], ['fan', '3D Fan'], ['bento', 'Bento Spotlight'], ['filmstrip', 'Filmstrip'], ['polaroid', 'Polaroid Deck'], ['split', 'Editorial Split'], ['oracle', 'Oracle Flip'], ['showreel', 'Showreel FX'], ['wipe', 'Vector Wipe'], ['shutter', 'Split Shutter'], ['orbit', 'Swirl Orbit'], ['jitter', 'Jitter Grid'], ['masonry', 'Masonry'], ['carousel', 'Carousel'], ['folder-grid', 'macOS Folders'], ['stack', 'Classic Stack']]
+          .map(function (o) { return '<option value="' + o[0] + '"' + (sec.template === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+        var srcOpts = [['videos', 'Videos & Reels'], ['photos', 'Photos & Posters'], ['all', 'All Projects']]
+          .map(function (o) { return '<option value="' + o[0] + '"' + (sec.source === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+        var thOpts = [['navy', 'Navy Card'], ['cream', 'Clean Light']]
+          .map(function (o) { return '<option value="' + o[0] + '"' + ((sec.theme || 'navy') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+        var liveBar = '<div class="hs-live-bar" data-sec-idx="' + si + '">' +
+          '<select data-sec-tpl="' + si + '" title="Change template">' + tplOpts + '</select>' +
+          '<select data-sec-src="' + si + '" title="Change content source">' + srcOpts + '</select>' +
+          '<select data-sec-thm="' + si + '" title="Card theme">' + thOpts + '</select>' +
+          '<button type="button" data-sec-act="up" data-sec-idx="' + si + '" title="Move up">↑</button>' +
+          '<button type="button" data-sec-act="down" data-sec-idx="' + si + '" title="Move down">↓</button>' +
+          '<button type="button" data-sec-act="rename" data-sec-idx="' + si + '" title="Edit title/subtitle">✎ title</button>' +
+          '<button type="button" class="hs-del-btn" data-sec-act="del" data-sec-idx="' + si + '" title="Remove section">× remove</button>' +
+          '</div>';
+        return '<section class="' + (isNavy ? 'hs-navy-stage' : 'hs-cream-stage') + '"' + (isMarq ? ' style="padding-left:0;padding-right:0;overflow:hidden;"' : '') + '>' +
+          '<div style="' + (isMarq ? 'padding:0 26px;' : '') + '">' + liveBar +
+          '<div class="hs-section-head"><div><div class="hs-ch-tag"><b>' + num + '</b> ' + escapeHtml(sec.tag || 'SHOWCASE') + '</div><h2 class="hs-title">' + escapeHtml(sec.title || 'Showcase Section') + '</h2></div><p class="hs-sub">' + escapeHtml(sec.subtitle || '') + '</p></div></div>' +
+          renderSingleTemplateHtml(pool, allProjects, sec.template, 'sec-' + si) +
+        '</section>';
+      }).join('');
+      return '<div class="hybrid-showcase-stack">' + blocks +
+        '<div class="hs-add-sec-wrap"><button type="button" class="add-pill" id="hs-add-section-btn">+ add showcase section</button></div>' +
+      '</div>';
+    }
     if (mode === 'fan') {
       return renderFanHtml(list.map(function (p) {
         return { src: p.videoUrl || p.cover, isVideo: Boolean(p.videoUrl) || isVideoSource(p.cover), title: p.name, cat: p.category || ((p.tags || [])[0] || p.year || 'WORK'), href: 'project.html?slug=' + encodeURIComponent(p.slug) };
@@ -3247,6 +4161,7 @@
     }
     root.innerHTML =
       '<section class="hero-canvas editor-hero" id="top" data-lut="default">' +
+      buildBgWorksMotion(data, 'cover') +
       '  <div class="nle-scan-beam" id="nle-scan-beam" aria-hidden="true"></div>' +
       '  <div class="ed-cursor-glow" id="ed-cursor-glow" aria-hidden="true"></div>' +
       '  <span class="vf-corner vf-tl"></span><span class="vf-corner vf-tr"></span><span class="vf-corner vf-bl"></span><span class="vf-corner vf-br"></span>' +
@@ -3283,16 +4198,13 @@
       '        </div>' +
       '      </div>' +
       '      <div class="nle-lut-group">' +
-      '        <button type="button" class="nle-lut-btn active" data-lut-btn="default">Standard</button>' +
-      '        <button type="button" class="nle-lut-btn" data-lut-btn="amber">Amber LUT</button>' +
-      '        <button type="button" class="nle-lut-btn" data-lut-btn="noir">Noir</button>' +
-      '        <button type="button" class="nle-lut-btn" data-lut-btn="cyber">Cyber</button>' +
+      '        <span class="nle-lut-btn active" style="cursor:default;">Standard</span>' +
       '      </div>' +
       '    </div>' +
       '    <div class="nle-tracks" id="nle-tracks">' +
       '      <div class="nle-playhead" id="nle-playhead"></div>' +
       '      <div class="nle-ruler"><span style="color:#9999ff;font-weight:800;">Pr · SEQ</span><div class="nle-ruler-ticks"><span>00:00</span><span>00:03</span><span>00:06</span><span>00:09</span><span>00:12</span><span>00:15</span></div></div>' +
-      '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">FX <em>👁</em></span><div class="nle-track-lane"><span class="nle-clip fx" style="width:28%;margin-left:18%;">Lumetri · Amber LUT</span><span class="nle-clip fx" style="width:26%;margin-left:12%;">AI Enhance · Runway</span></div></div>' +
+      '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">FX <em>👁</em></span><div class="nle-track-lane"><span class="nle-clip fx" style="width:28%;margin-left:18%;">Motion Speed Ramp</span><span class="nle-clip fx" style="width:26%;margin-left:12%;">AI Enhance · Runway</span></div></div>' +
       '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">V2 <em>👁</em></span><div class="nle-track-lane"><span class="nle-clip v2" style="width:32%;margin-left:6%;">Title · HIMAL OAD</span><span class="nle-clip v2" style="width:30%;margin-left:14%;">Motion Logo · Ae</span></div></div>' +
       '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">V1 <em>👁</em></span><div class="nle-track-lane"><span class="nle-clip v1" style="width:42%;">Commercial_Edit_01.mp4</span><span class="nle-clip v1" style="width:55%;">Brand_Showcase_4K.mp4</span></div></div>' +
       '      <div class="nle-track nle-track-pr"><span class="nle-track-lbl-pr">A1 <em>♪</em></span><div class="nle-track-lane"><div class="nle-wave-bars" id="nle-wave-bars">' + waveBars + '</div></div></div>' +
@@ -3314,10 +4226,14 @@
     bindHeroPieceControls(root);
     bindCustomBlockDrags(root);
     bindCarouselControls(root);
+    bindFanControls(root);
+    bindDualMarqueeControls(root);
+    bindShowcaseLiveControls(root, function () { rerenderCurrentPage(); });
     bindShowreelControls(root);
     bind3dTilt(root);
     initEditorHero(root);
     bindInteractiveControls(root);
+    hydrateLocalMedia(root);
   }
 
   var nleTimer = null;
@@ -3782,14 +4698,8 @@
     });
     window.addEventListener('pointerup', function () { scrubbing = false; });
 
-    scope.querySelectorAll('[data-lut-btn]').forEach(function (btn) {
-      btn.onclick = function () {
-        var lut = btn.getAttribute('data-lut-btn');
-        hero.setAttribute('data-lut', lut);
-        scope.querySelectorAll('[data-lut-btn]').forEach(function (b) { b.classList.toggle('active', b === btn); });
-        if (resEl) resEl.textContent = '1920×1080 · LUT: ' + lut.toUpperCase();
-      };
-    });
+    hero.setAttribute('data-lut', 'default');
+    if (resEl) resEl.textContent = '1920×1080 · STANDARD';
   }
 
   var hero3dRaf = null;
@@ -4065,7 +4975,7 @@
     modal.innerHTML =
       '<div class="mac-window inspector-window"><div class="mac-window-bar"><div class="traffic-lights"><span class="tl-red" id="sr-close" style="cursor:pointer"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><div class="window-title">edit-showreel.app</div><div></div></div>' +
       '<form class="form-body" id="sr-form">' +
-      '  <div class="field"><label>showreel video url (youtube, vimeo, or .mp4)</label><input id="sr-url" value="' + escapeHtml(sr.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=..." /></div>' +
+      '  <div class="field"><label>showreel video url (youtube, vimeo, .mp4) OR upload from device</label><div style="display:flex;gap:6px;align-items:center;"><input id="sr-url" value="' + escapeHtml(sr.videoUrl || '') + '" placeholder="https://www.youtube.com/watch?v=... or device video" style="flex:1;" /><button type="button" class="pill-btn secondary small" id="sr-local-vid">↑ device</button></div></div>' +
       '  <div class="field"><label>window filename</label><input id="sr-file" value="' + escapeHtml(sr.filename || 'showreel-2026.mp4') + '" /></div>' +
       '  <div class="field"><label>poster caption (shown before video URL is added)</label><input id="sr-cap" value="' + escapeHtml(sr.caption || 'featured video showreel · 2026') + '" /></div>' +
       '  <div style="display:flex;gap:8px;flex-wrap:wrap;"><button type="button" class="pill-btn secondary small" id="sr-up-poster">↑ upload poster thumbnail</button>' +
@@ -4079,6 +4989,24 @@
     document.body.appendChild(modal);
     modal.addEventListener('click', function (e) { if (e.target === modal) modal.remove(); });
     document.getElementById('sr-close').onclick = function () { modal.remove(); };
+    var srLocalVid = document.getElementById('sr-local-vid');
+    if (srLocalVid) srLocalVid.onclick = function () {
+      var vp = document.createElement('input');
+      vp.type = 'file'; vp.accept = 'video/mp4,video/webm,video/quicktime,.mp4,.webm,.mov,.m4v';
+      vp.onchange = async function () {
+        var vf = vp.files && vp.files[0]; if (!vf) return;
+        srLocalVid.disabled = true; srLocalVid.textContent = '...';
+        try {
+          var rec = await saveLocalVideo(vf);
+          document.getElementById('sr-url').value = 'local-vid://' + rec.id;
+          var sf = document.getElementById('sr-file'); if (sf) sf.value = vf.name;
+          showToast('showreel attached from device (' + vf.name + ') ✓');
+        } catch (err) {
+          showToast('Video error: ' + (err && err.message || 'try MP4/WebM/MOV'));
+        } finally { srLocalVid.disabled = false; srLocalVid.textContent = '↑ device'; }
+      };
+      vp.click();
+    };
     document.getElementById('sr-up-poster').onclick = function () {
       pickAndCompressImage(function (dataUrl) {
         var d = loadData(); d.site.showreel = Object.assign({}, d.site.showreel || {}, { posterUrl: dataUrl });
@@ -4416,7 +5344,8 @@
     }).join('');
 
     root.innerHTML =
-      '<div class="container" style="padding-bottom:48px;">' +
+      '<section style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'about') +
+      '<div class="container" style="padding-bottom:48px;position:relative;z-index:2;">' +
       '  <div class="page-header"><span class="speech-pill eyebrow" data-edit="about.badge">' + escapeHtml(a.badge || 'about me') + '</span><h1 data-edit="about.pageTitle">' + escapeHtml(a.pageTitle || 'a little bit about me') + '</h1></div>' +
       '  <div class="about-grid" style="margin-bottom:68px;">' +
       '    <div class="mac-window portrait-card">' + windowBar(a.photoFilename || 'himal-oad.jpg') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(a.photo) + '" alt="portrait" data-edit-img="about.photo" /></div></div>' +
@@ -4465,7 +5394,7 @@
       '    <div class="about-open-head"><h2>Languages</h2><small>heritage &amp; diversity</small></div>' +
       '    <div class="lang-4-row">' + langHtml + '</div>' +
       '  </section>' +
-      '</div>' + contactCtaHtml(data, false);
+      '</div></section>' + customBlocksSectionHtml(data) + contactCtaHtml(data, false);
     root.querySelectorAll('[data-about-tab]').forEach(function (tab) {
       tab.addEventListener('click', function () {
         var which = tab.getAttribute('data-about-tab');
@@ -4537,33 +5466,94 @@
     var chapterCards = (toc.items || []).map(function (item, idx) {
       return '<div class="edit-host">' + chipBar('toc', idx, false) + '<a class="mac-window" href="' + escapeHtml(item.link || '#') + '" style="display:block;">' + windowBar((item.num || String(idx + 1).padStart(2, '0')) + ' — ' + item.title) + '<div style="padding:20px;"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px;"><strong style="font-size:17px;" data-edit="contents.items.' + idx + '.title">' + escapeHtml(item.title) + '</strong><span class="tag-pill" data-edit="contents.items.' + idx + '.year">' + escapeHtml(item.year || '') + '</span></div><p style="margin:0 0 10px;color:var(--muted);font-size:14.5px;" data-edit="contents.items.' + idx + '.summary">' + escapeHtml(item.summary || '') + '</p><div style="font-size:12.5px;color:var(--blue);" data-edit="contents.items.' + idx + '.category">' + escapeHtml(item.category || '') + '</div></div></a></div>';
     }).join('');
-    root.innerHTML = '<div class="container" style="padding-bottom:64px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="contents.pageBadge">' + escapeHtml(toc.pageBadge || 'index · navigation') + '</span><h1 data-edit="contents.heading">' + escapeHtml(toc.heading) + '</h1><p data-edit="contents.intro">' + escapeHtml(toc.intro) + '</p></div>' + contentsFinderHtml(data) + '<div class="gallery-grid" style="margin-top:44px;max-width:820px;">' + chapterCards + '</div><div style="text-align:center;margin-top:42px;"><a class="pill-btn primary small" href="work.html">next: browse works →</a></div></div>' + contactCtaHtml(data, false);
+    root.innerHTML = '<section style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'contents') + '<div class="container" style="padding-bottom:64px;position:relative;z-index:2;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="contents.pageBadge">' + escapeHtml(toc.pageBadge || 'index · navigation') + '</span><h1 data-edit="contents.heading">' + escapeHtml(toc.heading) + '</h1><p data-edit="contents.intro">' + escapeHtml(toc.intro) + '</p></div>' + contentsFinderHtml(data) + '<div class="gallery-grid" style="margin-top:44px;max-width:820px;">' + chapterCards + '</div><div style="text-align:center;margin-top:42px;"><a class="pill-btn primary small" href="work.html">next: browse works →</a></div></div></section>' + customBlocksSectionHtml(data) + contactCtaHtml(data, false);
     bindInteractiveControls(root);
   }
 
   function projectMatchesCategory(p, cat) {
     if (!cat || cat === 'all') return true;
     var cl = String(cat).toLowerCase().trim();
-    if (String(p.category || '').toLowerCase().trim() === cl) return true;
-    return (p.tags || []).some(function (t) { return String(t || '').toLowerCase().trim() === cl; });
+    var pCat = String(p.category || '').toLowerCase().trim();
+    if (pCat && (pCat === cl || pCat.indexOf(cl) !== -1 || cl.indexOf(pCat) !== -1)) return true;
+    return (p.tags || []).some(function (t) {
+      var tl = String(t || '').toLowerCase().trim();
+      return tl === cl;
+    });
+  }
+
+  function bindShowcaseLiveControls(scope, onRefresh) {
+    function ensureSecs(d) {
+      d.worksPage = d.worksPage || {};
+      if (!Array.isArray(d.worksPage.sections)) d.worksPage.sections = deepClone(DEFAULT_SHOWCASE_SECTIONS);
+      return d.worksPage.sections;
+    }
+    scope.querySelectorAll('[data-sec-tpl]').forEach(function (sel) {
+      sel.onchange = function () {
+        var si = Number(sel.getAttribute('data-sec-tpl'));
+        var d = loadData(), arr = ensureSecs(d);
+        if (arr[si]) { arr[si].template = sel.value; saveData(d); showToast('template updated ✓'); if (onRefresh) onRefresh(); }
+      };
+    });
+    scope.querySelectorAll('[data-sec-src]').forEach(function (sel) {
+      sel.onchange = function () {
+        var si = Number(sel.getAttribute('data-sec-src'));
+        var d = loadData(), arr = ensureSecs(d);
+        if (arr[si]) { arr[si].source = sel.value; saveData(d); showToast('source updated ✓'); if (onRefresh) onRefresh(); }
+      };
+    });
+    scope.querySelectorAll('[data-sec-thm]').forEach(function (sel) {
+      sel.onchange = function () {
+        var si = Number(sel.getAttribute('data-sec-thm'));
+        var d = loadData(), arr = ensureSecs(d);
+        if (arr[si]) { arr[si].theme = sel.value; saveData(d); if (onRefresh) onRefresh(); }
+      };
+    });
+    scope.querySelectorAll('[data-sec-act]').forEach(function (btn) {
+      btn.onclick = function () {
+        var act = btn.getAttribute('data-sec-act');
+        var si = Number(btn.getAttribute('data-sec-idx'));
+        var d = loadData(), arr = ensureSecs(d);
+        if (!arr[si]) return;
+        if (act === 'del') {
+          if (!confirm('Remove section "' + (arr[si].title || 'Section') + '"?')) return;
+          arr.splice(si, 1); saveData(d); showToast('section removed'); if (onRefresh) onRefresh();
+        } else if (act === 'up' && si > 0) {
+          var t1 = arr[si - 1]; arr[si - 1] = arr[si]; arr[si] = t1; saveData(d); if (onRefresh) onRefresh();
+        } else if (act === 'down' && si < arr.length - 1) {
+          var t2 = arr[si + 1]; arr[si + 1] = arr[si]; arr[si] = t2; saveData(d); if (onRefresh) onRefresh();
+        } else if (act === 'rename') {
+          var nt = prompt('Section title:', arr[si].title || '');
+          if (nt === null) return;
+          var ntag = prompt('Small badge tag:', arr[si].tag || '');
+          var nsub = prompt('Short subtitle:', arr[si].subtitle || '');
+          arr[si].title = nt.trim() || arr[si].title;
+          if (ntag !== null) arr[si].tag = ntag.trim();
+          if (nsub !== null) arr[si].subtitle = nsub.trim();
+          saveData(d); showToast('section updated ✓'); if (onRefresh) onRefresh();
+        }
+      };
+    });
+    var addBtn = scope.querySelector('#hs-add-section-btn');
+    if (addBtn) {
+      addBtn.onclick = function () {
+        var d = loadData(), arr = ensureSecs(d);
+        var title = prompt('New showcase section title (e.g. Reels, Brand Identity, Jitter Gallery):', 'Featured Showcase');
+        if (!title) return;
+        arr.push({ id: 'sec-' + Date.now(), tag: 'CUSTOM SHOWCASE', title: title.trim(), subtitle: 'Edit template, source & theme directly above in live edit mode.', source: 'all', template: 'jitter', theme: 'navy', enabled: true });
+        saveData(d); showToast('new section added ✓'); if (onRefresh) onRefresh();
+      };
+    }
   }
 
   function renderWork(data) {
     var root = document.getElementById('page-root');
-    var defaultCats = ['Video Editing', 'Graphic Design', 'Motion Graphics', 'AI Visuals', 'Brand Identity'];
+    var defaultCats = ['AI Product Videos', 'Motion Graphics & Animation', 'UGC & AI Video Content', 'Social Media Creatives & Posters', 'Advertising & Marketing Creatives', 'Brand Aesthetics & Visual Identity', 'Logo Design'];
     function getCategories(d) {
-      var wp = d.worksPage || {};
-      var cats = Array.isArray(wp.categories) && wp.categories.length ? wp.categories.slice() : defaultCats.slice();
-      (d.projects || []).forEach(function (p) {
-        if (p.category && cats.every(function (c) { return c.toLowerCase() !== String(p.category).toLowerCase(); })) cats.push(p.category);
-        (p.tags || []).forEach(function (t) {
-          if (!/^\d{4}$/.test(t) && cats.every(function (c) { return c.toLowerCase() !== String(t).toLowerCase(); })) cats.push(t);
-        });
-      });
-      return cats;
+      return getChapterCategories(d);
     }
     var allCats = getCategories(data);
     function drawList(activeCat) {
+      window.__dsActiveWorkCat = activeCat || 'all';
       var curData = loadData();
       allCats = getCategories(curData);
       var projects = curData.projects || [];
@@ -4577,36 +5567,35 @@
           (isDel ? '<button type="button" class="filter-del" data-del-cat="' + escapeHtml(t) + '" title="Remove tab">×</button>' : '') +
           '</span>';
       }).join('') + (isLiveEditOn() ? '<button type="button" class="filter-btn filter-add-btn" id="work-add-cat-btn">+ category tab</button>' : '');
-      var workLayout = (curData.site.theme && curData.site.theme.workLayout) || 'stack';
-      var tplModes = [
-        ['stack', 'Stack'],
-        ['fan', '3D Fan'],
-        ['marquee', 'Dual Marquee'],
-        ['jitter', 'Jitter Grid'],
-        ['masonry', 'Masonry'],
-        ['carousel', 'Carousel']
-      ];
-      var tplSwitchHtml = '<div class="template-switcher-bar"><span class="template-switcher-lbl">View</span>' +
-        tplModes.map(function (m) {
-          return '<button type="button" class="tpl-switch-btn ' + (workLayout === m[0] ? 'active' : '') + '" data-work-tpl="' + m[0] + '">' + m[1] + '</button>';
-        }).join('') + '</div>';
-      var listHtml = filtered.length
-        ? renderWorksCollectionHtml(filtered, projects, workLayout)
-        : '<div style="text-align:center;padding:56px 20px;border:1px dashed var(--line-strong);border-radius:16px;color:var(--muted);max-width:680px;margin:0 auto;">no projects in <strong>' + escapeHtml(activeCat) + '</strong> yet — add one in edit mode or inside <strong>admin.html → ▣ works</strong>.</div>';
+      var workLayout = activeCat && activeCat !== 'all'
+        ? ((curData.site.theme && curData.site.theme.workLayout && curData.site.theme.workLayout !== 'hybrid') ? curData.site.theme.workLayout : 'jitter')
+        : ((curData.site.theme && curData.site.theme.workLayout) || 'hybrid');
+      var listHtml = '';
+      if (activeCat && activeCat !== 'all') {
+        var catSlug = String(activeCat).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.app';
+        var catIdx = Math.max(0, allCats.indexOf(activeCat));
+        var catNum = String(catIdx + 1).padStart(2, '0');
+        var isCatNavy = (catIdx % 2 === 1);
+        var innerCat = filtered.length
+          ? renderWorksCollectionHtml(filtered, projects, workLayout)
+          : '<div class="cs-empty-stage"><span>No works in <strong>' + escapeHtml(activeCat) + '</strong> yet — add your first project directly into this chapter.</span><button type="button" class="pill-btn primary small" id="work-empty-add">+ add ' + escapeHtml(activeCat) + ' work</button></div>';
+        listHtml = '<div class="cs-chapters-flow"><section class="cs-chapter-sheet cs-mac-win ' + (isCatNavy ? 'is-navy' : 'is-cream') + '" style="position:relative;top:auto;margin-top:6px;">' +
+          '<div class="cs-mac-titlebar"><div class="traffic-lights"><span class="tl-red"></span><span class="tl-yellow"></span><span class="tl-green"></span></div><span class="cs-mac-filename">' + catNum + '-' + escapeHtml(catSlug) + '</span><div class="cs-sheet-tools"><button type="button" class="ch-add-btn" id="work-cat-add-top">+ add work</button></div></div>' +
+          '<div class="cs-sheet-inner"><div class="cs-sheet-head"><div class="cs-head-left"><div class="cs-kicker"><span class="cs-num">' + catNum + '</span><span class="cs-pill">CHAPTER ' + catNum + '</span></div><h2 class="cs-title"><strong>' + escapeHtml(activeCat) + '</strong></h2></div><p class="cs-sub">Filtered macOS chapter window — only works inside this category appear here.</p></div>' +
+          '<div class="cs-sheet-content">' + innerCat + '</div></div></section></div>';
+      } else {
+        listHtml = filtered.length
+          ? renderWorksCollectionHtml(filtered, projects, workLayout)
+          : '<div class="cs-empty-stage"><span>No works yet.</span><button type="button" class="pill-btn primary small" id="work-empty-add">+ add work</button></div>';
+      }
       var wp = curData.worksPage || {};
-      root.innerHTML = '<div class="container" style="padding-bottom:84px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="worksPage.pageBadge">' + escapeHtml(wp.pageBadge || ('archive · ' + projects.length + ' works')) + '</span><h1 data-edit="worksPage.heading">' + escapeHtml(wp.heading || 'selected works') + '</h1><p data-edit="worksPage.pageSubtitle">' + escapeHtml(wp.pageSubtitle || 'browse case studies by category, or edit/duplicate right in place.') + '</p></div><div class="filter-bar">' + filterHtml + '</div>' + tplSwitchHtml + '<div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" data-quick="add-work">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div>' + listHtml + '</div>' + contactCtaHtml(curData, false);
-      root.querySelectorAll('[data-work-tpl]').forEach(function (btn) {
-        btn.onclick = function () {
-          var nextMode = btn.getAttribute('data-work-tpl');
-          var d = loadData();
-          d.site = d.site || {};
-          d.site.theme = d.site.theme || {};
-          d.site.theme.workLayout = nextMode;
-          saveData(d);
-          drawList(activeCat);
-          showToast('template switched to ' + btn.textContent + ' ✓');
-        };
-      });
+      root.innerHTML = '<section style="position:relative;overflow:visible;">' + buildBgWorksMotion(curData, 'work') + '<div class="container" style="padding-bottom:84px;position:relative;z-index:2;max-width:1280px;"><div class="page-header"><span class="speech-pill eyebrow" data-edit="worksPage.pageBadge">' + escapeHtml(activeCat && activeCat !== 'all' ? ('chapter · ' + activeCat) : (wp.pageBadge || ('archive · ' + projects.length + ' works'))) + '</span><h1 data-edit="worksPage.heading">' + escapeHtml(activeCat && activeCat !== 'all' ? activeCat : (wp.heading || 'selected works')) + '</h1><p data-edit="worksPage.pageSubtitle">' + escapeHtml(wp.pageSubtitle || 'browse videos, reels, creatives, PDF decks & case studies by chapter.') + '</p></div><div class="filter-bar">' + filterHtml + '</div><div class="edit-add-row" style="max-width:780px;margin-bottom:28px;"><button type="button" class="add-pill" id="work-add-ctx">+ add new work</button><button type="button" class="add-pill" data-quick="add-video-work">+ add video work</button></div>' + listHtml + '</div></section>' + customBlocksSectionHtml(curData) + contactCtaHtml(curData, false);
+      var catAddTop = document.getElementById('work-cat-add-top');
+      if (catAddTop) catAddTop.onclick = function () { quickAddWork(activeCat); };
+      var emptyAdd = document.getElementById('work-empty-add');
+      if (emptyAdd) emptyAdd.onclick = function () { quickAddWork(activeCat); };
+      var ctxAdd = document.getElementById('work-add-ctx');
+      if (ctxAdd) ctxAdd.onclick = function () { quickAddWork(activeCat); };
       root.querySelectorAll('.filter-btn[data-tag]').forEach(function (btn) { btn.addEventListener('click', function () { drawList(btn.getAttribute('data-tag')); }); });
       root.querySelectorAll('[data-del-cat]').forEach(function (btn) {
         btn.addEventListener('click', function (e) {
@@ -4630,16 +5619,49 @@
           saveData(latest); showToast('added tab "' + name.trim() + '" ✓'); drawList(name.trim());
         };
       }
+      bindKineticControls(root);
       bindCarouselControls(root);
       bindFanControls(root);
       bindDualMarqueeControls(root);
+      bindShowcaseLiveControls(root, function () { drawList(activeCat); });
+      root.querySelectorAll('[data-stage-pick]').forEach(function (pill) {
+        pill.onclick = function () {
+          var ci = pill.getAttribute('data-stage-pick');
+          var pi = pill.getAttribute('data-stage-idx');
+          var stg = root.querySelector('[data-stage-root="' + ci + '"]');
+          if (!stg) return;
+          stg.querySelectorAll('.cs-stage-pill').forEach(function (x) { x.classList.toggle('active', x === pill); });
+          stg.querySelectorAll('.cs-stage-slide').forEach(function (sl) {
+            var match = sl.getAttribute('data-stage-slide') === (ci + '-' + pi);
+            sl.classList.toggle('active', match);
+            if (match) {
+              var cl = stg.querySelector('[data-stage-cat-lbl]');
+              var tl = stg.querySelector('[data-stage-title-lbl]');
+              if (cl) cl.textContent = sl.getAttribute('data-stage-cat') || '';
+              if (tl) tl.textContent = sl.getAttribute('data-stage-title') || '';
+            }
+          });
+        };
+      });
+      root.querySelectorAll('[data-ch-tpl]').forEach(function (sel) {
+        sel.onchange = function () {
+          var ch = sel.getAttribute('data-ch-tpl'), d = loadData();
+          d.worksPage = d.worksPage || {};
+          d.worksPage.chapterTemplates = d.worksPage.chapterTemplates || {};
+          d.worksPage.chapterTemplates[ch] = sel.value;
+          saveData(d); drawList(activeCat); showToast('folder "' + ch + '" → ' + sel.value + ' ✓');
+        };
+      });
+      root.querySelectorAll('[data-ch-add]').forEach(function (btn) {
+        btn.onclick = function () { quickAddWork(btn.getAttribute('data-ch-add')); };
+      });
       bindInteractiveControls(root);
       applyInlineEditAttributes();
       hydrateLocalMedia(root);
     }
     var urlTag = (new URLSearchParams(window.location.search).get('tag') || '').toLowerCase().trim();
-    var initialTag = 'all';
-    if (urlTag) {
+    var initialTag = window.__dsActiveWorkCat && (window.__dsActiveWorkCat === 'all' || allCats.indexOf(window.__dsActiveWorkCat) !== -1) ? window.__dsActiveWorkCat : 'all';
+    if (urlTag && !window.__dsActiveWorkCat) {
       var match = allCats.find(function (t) {
         var tl = t.toLowerCase();
         return tl === urlTag || urlTag.indexOf(tl) !== -1 || tl.indexOf(urlTag) !== -1;
@@ -4667,8 +5689,20 @@
     var videosHtml = videosList.map(function (v, vIdx) {
       var vUrl = typeof v === 'string' ? v : (v && v.url) || '';
       var vTitle = typeof v === 'object' && v && v.title ? v.title : ('Video ' + (vIdx + 1));
-      return '<div class="edit-host" style="margin-top:20px;"><div class="edit-chip-bar"><button type="button" class="chip-btn" data-vact="edit" data-vidx="' + vIdx + '" title="Edit video URL">✎</button><button type="button" class="chip-btn del" data-vact="del" data-vidx="' + vIdx + '" title="Remove video">×</button></div><div class="mac-window">' + windowBar(vTitle) + '<div class="video-frame-wrap">' + toVideoEmbedHtml(vUrl) + '</div></div></div>';
+      var vRatio = (typeof v === 'object' && v && v.ratio) ? v.ratio : (project.aspectRatio || '16:9');
+      var vNote = (typeof v === 'object' && v && v.note) ? v.note : '';
+      return '<div class="edit-host" style="margin-top:24px;"><div class="edit-chip-bar"><button type="button" class="chip-btn" data-vact="edit" data-vidx="' + vIdx + '" title="Edit video URL, ratio & note">✎</button><button type="button" class="chip-btn del" data-vact="del" data-vidx="' + vIdx + '" title="Remove video">×</button></div><div class="mac-window">' + windowBar(vTitle + ' · ' + vRatio) + renderUniversalMediaHtml(vUrl, vTitle, '', vRatio) + (vNote ? '<div class="video-note-box"><strong>Why &amp; what I made:</strong> ' + escapeHtml(vNote) + '</div>' : '') + '</div></div>';
     }).join('');
+    var pdfHtml = project.pdfUrl
+      ? '<div style="max-width:920px;margin:28px auto 0;"><div class="mac-window">' + windowBar((project.name || 'project') + '.pdf') + renderPdfViewerHtml(project.pdfUrl, project.name + '.pdf') + '</div></div>'
+      : '';
+    var behanceRichHtml = (project.behanceUrl || project.embedCode)
+      ? (extractBehanceEmbedUrl(project.embedCode || project.behanceUrl || '') || (project.behanceUrl && isBehanceUrl(project.behanceUrl))
+          ? renderBehancePreviewHtml(project.behanceUrl || '', project.cover, project.name + ' — Behance Preview', project.summary, project.embedCode || '')
+          : (extractSafeIframeSrc(project.embedCode || '')
+              ? '<div class="mac-window behance-preview-window">' + windowBar('embed-preview — ' + (project.name || 'project')) + '<div class="behance-iframe-wrap"><iframe src="' + escapeHtml(extractSafeIframeSrc(project.embedCode)) + '" scrolling="yes" allowfullscreen frameborder="0" title="' + escapeHtml(project.name || 'Embed') + '"></iframe></div></div>'
+              : ''))
+      : '';
     var linksList = Array.isArray(project.links) ? project.links : [];
     var linksHtml = linksList.map(function (lk, lIdx) {
       return '<span class="edit-host" style="display:inline-flex;align-items:center;gap:4px;"><a class="behance-pill-link" href="' + escapeHtml(lk.url || '#') + '" target="_blank" rel="noopener">' + escapeHtml(lk.label || 'Open Link') + ' ↗</a><button type="button" class="chip-btn del" style="position:static;" data-lact="del" data-lidx="' + lIdx + '" title="Remove link">×</button></span>';
@@ -4685,43 +5719,104 @@
       ? '<div class="case-review-card"><div class="case-review-stars">' + '★★★★★'.slice(0, Math.max(1, Math.min(5, Number(reviewObj.rating) || 5))) + '</div><p class="case-review-quote">“' + escapeHtml(reviewObj.quote) + '”</p><div class="case-review-author"><strong>' + escapeHtml(reviewObj.author || 'Client') + '</strong>' + (reviewObj.role ? ' · ' + escapeHtml(reviewObj.role) : '') + '</div></div>'
       : '';
     var pTpl = project.showcaseTemplate || 'behance';
+    var mediaPool = (project.gallery || []).slice();
+    (project.videos || []).forEach(function (v) {
+      var vu = typeof v === 'string' ? v : (v && v.url);
+      if (vu && mediaPool.indexOf(vu) === -1) mediaPool.push(vu);
+    });
+    if (!mediaPool.length && (project.videoUrl || project.cover)) mediaPool.push(project.videoUrl || project.cover);
     var galleryWrapHtml = '';
-    if ((project.gallery || []).length) {
-      if (pTpl === 'fan') {
-        galleryWrapHtml = renderFanHtml((project.gallery || []).map(function (m, gi) {
-          return { src: m, isVideo: isVideoSource(m), title: 'Frame ' + (gi + 1), cat: project.name };
-        }), 'proj-' + idx);
-      } else if (pTpl === 'marquee') {
-        galleryWrapHtml = renderDualMarqueeHtml((project.gallery || []).map(function (m, gi) {
-          return { src: m, isVideo: isVideoSource(m), title: 'Slide ' + (gi + 1) };
-        }));
-      } else if (pTpl === 'masonry') {
-        galleryWrapHtml = '<div class="masonry-media-grid">' + (project.gallery || []).map(function (m, gi) {
-          return '<div class="masonry-card">' + renderUniversalMediaHtml(m, 'media ' + (gi + 1), '') + '</div>';
-        }).join('') + '</div>';
-      } else {
-        galleryWrapHtml = '<div class="gallery-grid">' + galleryHtml + '</div>';
-      }
-    }
-    var pTplBar = '<div class="template-switcher-bar" style="margin:24px auto 12px;"><span class="template-switcher-lbl">Template</span>' +
-      [['behance', 'Behance Stack'], ['fan', '3D Fan'], ['marquee', 'Dual Marquee'], ['masonry', 'Masonry']].map(function (tm) {
-        return '<button type="button" class="tpl-switch-btn ' + (pTpl === tm[0] ? 'active' : '') + '" data-proj-tpl="' + tm[0] + '">' + tm[1] + '</button>';
+    if (pTpl === 'oracle' || pTpl === 'showreel' || pTpl === 'wipe' || pTpl === 'shutter' || pTpl === 'orbit' || pTpl === 'bento' || pTpl === 'filmstrip' || pTpl === 'polaroid' || pTpl === 'split' || pTpl === 'brandboard' || pTpl === 'mockups') {
+      galleryWrapHtml = '<div style="max-width:980px;margin:28px auto 0;">' + renderKineticTemplateHtml(mediaPool.map(function (m, gi) {
+        return { src: m, isVideo: isVideoSource(m), title: (project.name || 'Frame') + ' · ' + (gi + 1), cat: project.category || 'FRAME', note: (project.story && project.story.made) || project.summary || '' };
+      }), pTpl, 'proj-' + idx, project.name) + '</div>';
+    } else if (pTpl === 'fan') {
+      galleryWrapHtml = renderFanHtml(mediaPool.map(function (m, gi) {
+        return { src: m, isVideo: isVideoSource(m), title: 'Frame ' + (gi + 1), cat: project.name };
+      }), 'proj-' + idx);
+    } else if (pTpl === 'marquee') {
+      galleryWrapHtml = renderDualMarqueeHtml(mediaPool.map(function (m, gi) {
+        return { src: m, isVideo: isVideoSource(m), title: 'Slide ' + (gi + 1) };
+      }));
+    } else if (pTpl === 'jitter') {
+      galleryWrapHtml = '<div class="jitter-grid" style="max-width:980px;margin:28px auto 0;">' + mediaPool.map(function (m, gi) {
+        return '<div class="jitter-card"><div class="jitter-mat" style="aspect-ratio:3/2;">' + renderUniversalMediaHtml(m, 'frame ' + (gi + 1), '') + '</div><div class="jitter-meta"><strong>Frame ' + (gi + 1) + '</strong><span>' + escapeHtml(project.name) + '</span></div></div>';
       }).join('') + '</div>';
+    } else if (pTpl === 'masonry') {
+      galleryWrapHtml = '<div class="masonry-media-grid" style="max-width:980px;margin:28px auto 0;">' + mediaPool.map(function (m, gi) {
+        return '<div class="masonry-card">' + renderUniversalMediaHtml(m, 'media ' + (gi + 1), '') + '</div>';
+      }).join('') + '</div>';
+    } else if (pTpl === 'carousel') {
+      galleryWrapHtml = '<div class="work-carousel-shell" style="max-width:980px;margin:28px auto 0;"><div class="project-list layout-carousel" id="work-carousel-track">' + mediaPool.map(function (m, gi) {
+        return '<div class="mac-window" style="min-width:min(84vw,680px);flex-shrink:0;">' + windowBar('slide-' + (gi + 1)) + renderUniversalMediaHtml(m, 'slide ' + (gi + 1), '') + '</div>';
+      }).join('') + '</div><div class="carousel-nav-row"><button type="button" class="carousel-arrow-btn" id="car-prev" aria-label="Previous">‹</button><button type="button" class="carousel-arrow-btn" id="car-next" aria-label="Next">›</button></div></div>';
+    } else if (pTpl === 'folder-grid') {
+      galleryWrapHtml = '<div class="work-folder-grid" style="max-width:980px;margin:28px auto 0;">' + mediaPool.map(function (m, gi) {
+        return '<div class="work-folder-card"><div class="work-folder-stack"><div class="work-folder-peek">' + renderUniversalMediaHtml(m, 'file ' + (gi + 1), '') + '</div><div class="work-folder-front"></div></div><strong>Frame ' + (gi + 1) + '</strong><small>' + escapeHtml(project.name) + '</small></div>';
+      }).join('') + '</div>';
+    } else if ((project.gallery || []).length) {
+      galleryWrapHtml = '<div class="gallery-grid">' + galleryHtml + '</div>';
+    }
+    var pSecs = Array.isArray(project.sections) ? project.sections : [];
+    var pSecsHtml = pSecs.map(function (sc, si) {
+      var tpl = sc.template || 'jitter';
+      var secPool = (Array.isArray(sc.items) && sc.items.length)
+        ? sc.items.map(function (x, xi) {
+            if (typeof x === 'string') return { src: x, isVideo: isVideoSource(x), title: (sc.title || 'Item') + ' ' + (xi + 1), cat: project.name };
+            return { src: x.url || x.src || '', isVideo: isVideoSource(x.url || x.src || ''), title: x.title || ((sc.title || 'Item') + ' ' + (xi + 1)), cat: project.name, note: x.note || '' };
+          })
+        : [];
+      var tplSelectOpts = [['brandboard', 'Brand Board'], ['mockups', '3D Mockups'], ['oracle', 'Oracle Flip'], ['showreel', 'Showreel FX'], ['wipe', 'Vector Wipe'], ['shutter', 'Split Shutter'], ['orbit', 'Swirl Orbit'], ['bento', 'Bento Spotlight'], ['filmstrip', 'Filmstrip'], ['polaroid', 'Polaroid Deck'], ['split', 'Editorial Split'], ['jitter', 'Swiss Grid'], ['fan', '3D Fan'], ['marquee', 'Dual Marquee'], ['masonry', 'Masonry'], ['carousel', 'Carousel'], ['review', 'Review Quote'], ['story', 'Story Text']]
+        .map(function (o) { return '<option value="' + o[0] + '"' + (tpl === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('');
+      var inner = '';
+      if (tpl === 'review') inner = '<div class="case-review-card" style="margin:0 auto;"><p class="case-review-quote">“' + escapeHtml(sc.note || 'Add a client quote or reflection here.') + '”</p></div>';
+      else if (tpl === 'story') inner = '<div class="story-block" style="max-width:740px;margin:0 auto;"><p>' + escapeHtml(sc.note || 'Write your process note or breakdown here.') + '</p></div>';
+      else if (!secPool.length) {
+        inner = '<div style="text-align:center;padding:38px 20px;border:2px dashed rgba(15,33,56,0.22);border-radius:14px;background:rgba(246,245,241,0.7);">' +
+          '<div style="font-size:14px;font-weight:700;color:#0f2138;margin-bottom:6px;">Blank ' + escapeHtml(tpl.toUpperCase()) + ' template ready!</div>' +
+          '<p style="font-size:12.5px;color:#516072;margin:0 0 14px;">Your existing project media is untouched. Upload photos, GIFs or 9:16 / 16:9 videos directly into this section:</p>' +
+          '<div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">' +
+          '  <button type="button" class="pill-btn primary small" data-psec-add-media="' + si + '">↑ upload img / gif / video</button>' +
+          '  <button type="button" class="pill-btn secondary small" data-psec-add-url="' + si + '">+ paste video / image url</button>' +
+          '</div></div>';
+      }
+      else if (tpl === 'oracle' || tpl === 'showreel' || tpl === 'wipe' || tpl === 'shutter' || tpl === 'orbit' || tpl === 'bento' || tpl === 'filmstrip' || tpl === 'polaroid' || tpl === 'split' || tpl === 'brandboard' || tpl === 'mockups') inner = renderKineticTemplateHtml(secPool, tpl, 'psec-' + idx + '-' + si, sc.title);
+      else if (tpl === 'fan') inner = renderFanHtml(secPool, 'psec-' + idx + '-' + si);
+      else if (tpl === 'marquee') inner = renderDualMarqueeHtml(secPool);
+      else if (tpl === 'masonry') inner = '<div class="masonry-media-grid">' + secPool.map(function (m, gi) { return '<div class="masonry-card">' + renderUniversalMediaHtml(m.src, 'media ' + (gi + 1), '') + '</div>'; }).join('') + '</div>';
+      else if (tpl === 'carousel') inner = '<div class="work-carousel-shell"><div class="project-list layout-carousel" id="work-carousel-track">' + secPool.map(function (m, gi) { return '<div class="mac-window" style="min-width:min(80vw,560px);flex-shrink:0;">' + windowBar(m.title) + renderUniversalMediaHtml(m.src, m.title, '') + '</div>'; }).join('') + '</div></div>';
+      else inner = '<div class="jitter-grid">' + secPool.map(function (m, gi) { return '<div class="jitter-card"><div class="jitter-mat" style="aspect-ratio:3/2;">' + renderUniversalMediaHtml(m.src, 'frame ' + (gi + 1), '') + '</div><div class="jitter-meta"><strong>' + escapeHtml(m.title) + '</strong><span>' + escapeHtml(project.name) + '</span></div></div>'; }).join('') + '</div>';
+      return '<section class="hs-cream-stage" data-psec-idx="' + si + '" style="max-width:980px;margin:28px auto 0;">' +
+        '<div class="hs-live-bar">' +
+        '  <select data-psec-tpl="' + si + '" title="Switch this section template">' + tplSelectOpts + '</select>' +
+        '  <button type="button" data-psec-add-media="' + si + '">↑ upload media</button>' +
+        '  <button type="button" data-psec-add-url="' + si + '">+ url</button>' +
+        '  <button type="button" class="hs-del-btn" data-psec-del="' + si + '">× remove</button>' +
+        '</div>' +
+        '<div class="hs-section-head"><div><div class="hs-ch-tag"><b>' + String(si + 1).padStart(2, '0') + '</b> ' + escapeHtml(tpl.toUpperCase()) + '</div><h2 class="hs-title">' + escapeHtml(sc.title || 'Showcase Section') + '</h2></div>' + (sc.note && tpl !== 'review' && tpl !== 'story' ? '<p class="hs-sub">' + escapeHtml(sc.note) + '</p>' : '') + '</div>' +
+        inner +
+        '</section>';
+    }).join('');
     root.innerHTML =
       '<div class="container"><div class="case-header"><a class="back-link" href="work.html">← all works</a><div class="project-badge-row"><span class="speech-pill" data-edit="projects.' + idx + '.name">' + escapeHtml(project.name) + '</span><span class="tag-pill" data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</span></div><h1 data-edit="projects.' + idx + '.tagline">' + escapeHtml(project.tagline) + '</h1><p class="case-lead" data-edit="projects.' + idx + '.summary">' + escapeHtml(project.summary) + '</p><div class="case-meta-strip"><div><small>context / client</small><strong data-edit="projects.' + idx + '.client">' + escapeHtml(project.client) + '</strong></div><div><small>role</small><strong data-edit="projects.' + idx + '.role">' + escapeHtml(project.role) + '</strong></div><div><small>year</small><strong data-edit="projects.' + idx + '.year">' + escapeHtml(project.year) + '</strong></div></div>' + caseBehance + '</div>' +
-      '<div style="max-width:920px;margin:0 auto;"><div class="mac-window">' + windowBar(project.filename || (project.videoUrl || isVideoSource(project.cover) ? project.slug + '.mp4' : project.slug + '.jpg')) + ((project.videoUrl || isVideoSource(project.cover)) ? renderUniversalMediaHtml(project.videoUrl || project.cover, project.name, '') : '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div>') + '</div>' +
+      '<div style="max-width:920px;margin:0 auto;"><div class="mac-window">' + windowBar(project.filename || (project.videoUrl || isVideoSource(project.cover) ? project.slug + '.mp4' : project.slug + '.jpg')) + ((project.videoUrl || isVideoSource(project.cover)) ? renderUniversalMediaHtml(project.videoUrl || project.cover, project.name, '', project.aspectRatio) : '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(project.cover) + '" alt="' + escapeHtml(project.name) + '" data-edit-img="projects.' + idx + '.cover" /></div>') + '</div>' +
       '<div class="edit-add-row" style="margin-top:10px;max-width:920px;"><button type="button" class="add-pill" id="proj-hero-vid-btn">✎ ' + (project.videoUrl ? 'change / remove hero video url' : 'set hero video url') + '</button></div></div>' +
       '<div class="case-story"><span class="story-eyebrow">the story</span><div class="story-block"><h2>the brief</h2><p data-edit="projects.' + idx + '.story.brief">' + escapeHtml((project.story || {}).brief) + '</p></div><div class="story-block"><h2>what i made</h2><p data-edit="projects.' + idx + '.story.made">' + escapeHtml((project.story || {}).made) + '</p></div><div class="story-block"><h2>how it landed</h2><p data-edit="projects.' + idx + '.story.outcome">' + escapeHtml((project.story || {}).outcome) + '</p></div></div>' +
       reviewHtml +
+      pdfHtml +
+      behanceRichHtml +
       (videosHtml ? '<div style="max-width:920px;margin:28px auto 0;">' + videosHtml + '</div>' : '') +
-      pTplBar +
       galleryWrapHtml +
+      pSecsHtml +
       '<div class="edit-add-row" style="max-width:920px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;">' +
+      '  <button type="button" class="add-pill" id="proj-add-section">+ add showcase section here</button>' +
       '  <button type="button" class="add-pill" id="proj-add-img">+ add media (img / gif / mp4 / mov)</button>' +
       '  <button type="button" class="add-pill" id="proj-add-vid-url">+ add video url</button>' +
       '  <button type="button" class="add-pill" id="proj-upload-vid">↑ upload video from device</button>' +
+      '  <button type="button" class="add-pill" id="proj-upload-pdf">↑ upload PDF deck (.pdf)</button>' +
       '  <button type="button" class="add-pill" id="proj-add-link">+ add link / url</button>' +
       '</div></div>' +
+      customBlocksSectionHtml(data) +
       (next && list.length > 1 ? '<div class="next-project-box"><small>next work</small><a href="project.html?slug=' + encodeURIComponent(next.slug) + '">' + escapeHtml(next.tagline) + ' →</a></div>' : '');
 
     document.getElementById('proj-add-img').onclick = function () {
@@ -4744,9 +5839,11 @@
       var vUrl = prompt('Paste video URL (YouTube, Vimeo, .mp4, or portfolio-content/videos/reel.mp4):', '');
       if (!vUrl || !vUrl.trim()) return;
       var vTitle = prompt('Short video label (optional):', 'Project Video');
+      var vRatio = prompt('Frame ratio? Type: 16:9 (horizontal), 9:16 (reel/vertical), 4:5 (portrait), 1:1 (square), 4:3, or 21:9', project.aspectRatio || '16:9');
+      var vNote = prompt('What did you make & why? (short note shown under this video):', '');
       var latest = loadData();
       latest.projects[idx].videos = Array.isArray(latest.projects[idx].videos) ? latest.projects[idx].videos : [];
-      latest.projects[idx].videos.push({ url: vUrl.trim(), title: (vTitle || 'Project Video').trim() });
+      latest.projects[idx].videos.push({ url: vUrl.trim(), title: (vTitle || 'Project Video').trim(), ratio: (vRatio || '16:9').trim(), note: (vNote || '').trim() });
       saveData(latest); rerenderCurrentPage(); showToast('video url added ✓');
     };
     document.getElementById('proj-upload-vid').onclick = function () {
@@ -4798,6 +5895,51 @@
       };
       inp.click();
     };
+    var pdfUpBtn = document.getElementById('proj-upload-pdf');
+    if (pdfUpBtn) {
+      pdfUpBtn.onclick = function () {
+        var inp = document.createElement('input');
+        inp.type = 'file';
+        inp.accept = 'application/pdf,.pdf';
+        inp.onchange = async function () {
+          var file = inp.files && inp.files[0];
+          if (!file) return;
+          var cfgP = loadGitHubConfig();
+          var ghOkP = Boolean(cfgP.owner && cfgP.repo && cfgP.token);
+          pdfUpBtn.disabled = true; pdfUpBtn.textContent = 'saving PDF...';
+          if (ghOkP && file.size <= 25 * 1024 * 1024) {
+            var safeName = file.name.replace(/[^A-Za-z0-9._-]+/g, '-');
+            var baseDir = getRepoBaseDir(cfgP);
+            var relRef = 'portfolio-content/docs/' + safeName;
+            var repoTarget = (baseDir ? baseDir + '/' : '') + relRef;
+            try {
+              var buf = await file.arrayBuffer();
+              var b64 = arrayBufferToBase64(buf);
+              await uploadFileToGitHub(cfgP, repoTarget, b64, 'Upload PDF deck ' + safeName);
+              var latestP = loadData();
+              latestP.projects[idx].pdfUrl = relRef;
+              saveData(latestP);
+              await publishProjectsVaultToGitHub(latestP, 'Link PDF ' + relRef + ' in projects.js');
+              rerenderCurrentPage(); showToast('PDF uploaded & live (' + relRef + ') ✓');
+              return;
+            } catch (err) {
+              showToast('GitHub upload failed, saving locally: ' + err.message);
+            }
+          }
+          try {
+            var recP = await saveLocalPdf(file);
+            var latestL = loadData();
+            latestL.projects[idx].pdfUrl = 'local-pdf://' + recP.id;
+            saveData(latestL); rerenderCurrentPage();
+            showToast(file.size > 25 * 1024 * 1024 ? 'PDF saved locally (>25MB — host on Drive/URL for web)' : 'PDF preview added from device ✓');
+          } catch (e2) {
+            showToast(e2.message || 'Could not load PDF');
+            pdfUpBtn.disabled = false; pdfUpBtn.textContent = '↑ upload PDF deck (.pdf)';
+          }
+        };
+        inp.click();
+      };
+    }
     document.getElementById('proj-add-link').onclick = function () {
       var lUrl = prompt('Paste external link URL (Behance, Drive, Instagram Reel, YouTube, website):', 'https://');
       if (!lUrl || !lUrl.trim() || lUrl.trim() === 'https://') return;
@@ -4841,25 +5983,61 @@
       };
     });
     // Fullscreen gallery lightbox in visitor mode
-    root.querySelectorAll('[data-proj-tpl]').forEach(function (btn) {
-      btn.onclick = function () {
-        var mode = btn.getAttribute('data-proj-tpl');
-        var latest = loadData();
-        if (latest.projects[idx]) latest.projects[idx].showcaseTemplate = mode;
-        saveData(latest);
-        rerenderCurrentPage();
-        showToast('case study template: ' + btn.textContent + ' ✓');
-      };
-    });
     root.querySelectorAll('.gallery-grid img').forEach(function (img) {
       img.addEventListener('click', function () {
         if (isLiveEditOn()) return;
         openLightbox(img.src, img.alt);
       });
     });
+    var projAddSecBtn = document.getElementById('proj-add-section');
+    if (projAddSecBtn) projAddSecBtn.onclick = function () { openAddProjectSectionModal(idx); };
+    root.querySelectorAll('[data-psec-tpl]').forEach(function (sel) {
+      sel.onchange = function () {
+        var si = Number(sel.getAttribute('data-psec-tpl')), d = loadData();
+        if (d.projects[idx].sections && d.projects[idx].sections[si]) {
+          d.projects[idx].sections[si].template = sel.value;
+          saveData(d); rerenderCurrentPage(); showToast('section switched to ' + sel.value + ' ✓');
+        }
+      };
+    });
+    root.querySelectorAll('[data-psec-add-media]').forEach(function (b) {
+      b.onclick = function () {
+        var si = Number(b.getAttribute('data-psec-add-media'));
+        pickUniversalMedia(function (mediaSrc, fname, kind) {
+          var d = loadData();
+          if (!d.projects[idx].sections || !d.projects[idx].sections[si]) return;
+          d.projects[idx].sections[si].items = Array.isArray(d.projects[idx].sections[si].items) ? d.projects[idx].sections[si].items : [];
+          d.projects[idx].sections[si].items.push({ url: mediaSrc, title: (fname || kind).replace(/\.[^.]+$/, '') });
+          saveData(d); rerenderCurrentPage(); showToast('added ' + kind + ' directly into section ✓');
+        });
+      };
+    });
+    root.querySelectorAll('[data-psec-add-url]').forEach(function (b) {
+      b.onclick = function () {
+        var si = Number(b.getAttribute('data-psec-add-url'));
+        var u = prompt('Paste video / image / GIF URL (YouTube, Vimeo, .mp4, .png):', '');
+        if (!u || !u.trim()) return;
+        var ti = prompt('Short label (optional):', 'Clip');
+        var d = loadData();
+        if (!d.projects[idx].sections || !d.projects[idx].sections[si]) return;
+        d.projects[idx].sections[si].items = Array.isArray(d.projects[idx].sections[si].items) ? d.projects[idx].sections[si].items : [];
+        d.projects[idx].sections[si].items.push({ url: u.trim(), title: (ti || 'Clip').trim() });
+        saveData(d); rerenderCurrentPage(); showToast('media URL added to section ✓');
+      };
+    });
+    root.querySelectorAll('[data-psec-del]').forEach(function (b) {
+      b.onclick = function () {
+        var si = Number(b.getAttribute('data-psec-del')), d = loadData();
+        if (Array.isArray(d.projects[idx].sections)) d.projects[idx].sections.splice(si, 1);
+        saveData(d); rerenderCurrentPage(); showToast('section removed');
+      };
+    });
+    bindKineticControls(root);
+    bindCarouselControls(root);
     bindFanControls(root);
     bindDualMarqueeControls(root);
     hydrateLocalMedia(root);
+    hydratePdfViewers(root);
   }
 
   function openLightbox(src, alt) {
@@ -4912,7 +6090,7 @@
 
   function renderContact(data) {
     var root = document.getElementById('page-root');
-    root.innerHTML = contactCtaHtml(data, true);
+    root.innerHTML = contactCtaHtml(data, true) + customBlocksSectionHtml(data);
     var form = document.getElementById('contact-form');
     if (form) form.addEventListener('submit', function (e) {
       e.preventDefault();
@@ -4926,6 +6104,9 @@
   }
 
   function rerenderCurrentPage() {
+    var keepScrollY = window.scrollY || window.pageYOffset || 0;
+    var drBody = document.querySelector('#ds-customize-drawer .drawer-body');
+    var keepDrawerScroll = drBody ? drBody.scrollTop : 0;
     var data = loadData();
     applyTheme(data);
     renderChrome();
@@ -4955,6 +6136,14 @@
     setupScrollReveals(data);
     ensureScrollProgressBar();
     ensureMiniAvatar(page);
+    bindKineticControls(document.getElementById('page-root') || document);
+    bindCustomBlockDrags(document.getElementById('page-root') || document);
+    hydrateLocalMedia(document.getElementById('page-root') || document);
+    requestAnimationFrame(function () {
+      window.scrollTo({ top: keepScrollY, behavior: 'instant' });
+      var drBody2 = document.querySelector('#ds-customize-drawer .drawer-body');
+      if (drBody2 && keepDrawerScroll) drBody2.scrollTop = keepDrawerScroll;
+    });
   }
 
   /* Living Walking Mini-Himal 3D Tour Guide (walks along the page with page-specific props!) */
@@ -5373,10 +6562,71 @@
       stopIdx = 1 % stops.length;
     }, page === 'home' ? 250 : randomPauseMs());
 
-    fig.addEventListener('click', function () {
+    var editorPowers = [
+      { id: 'cut', title: '✂ RAZOR CUT', sub: 'Frame sliced!' },
+      { id: 'speed', title: '⚡ SPEED RAMP', sub: '2x → 0.5x!' },
+      { id: 'motion', title: '🎬 MOTION SWISH', sub: 'Whip zoom!' },
+      { id: 'keyframe', title: '◆ KEYFRAME SNAP', sub: 'Ease in/out!' }
+    ];
+    var epIdx = 0;
+
+    function triggerEditorPower(pwr) {
       isHere = true;
-      walkVisit(stops[stopIdx]);
-      stopIdx = (stopIdx + 1) % stops.length;
+      var bub = wrap.querySelector('#hb-bubble');
+      if (titleEl) titleEl.textContent = pwr.title;
+      if (subEl) subEl.textContent = pwr.sub;
+      if (bub) bub.classList.remove('is-quiet');
+
+      var rect = fig.getBoundingClientRect();
+      var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+
+      if (pwr.id === 'cut') {
+        var slash = document.createElement('div');
+        slash.className = 'hb-fx-cut';
+        document.body.appendChild(slash);
+        document.body.classList.remove('hb-shake');
+        void document.body.offsetWidth;
+        document.body.classList.add('hb-shake');
+        setTimeout(function () { slash.remove(); document.body.classList.remove('hb-shake'); }, 650);
+      } else if (pwr.id === 'speed') {
+        var lines = document.createElement('div');
+        lines.className = 'hb-fx-speed';
+        for (var li = 0; li < 12; li++) {
+          var ln = document.createElement('i');
+          ln.style.top = (6 + li * 8) + '%';
+          ln.style.animationDelay = (li * 0.03) + 's';
+          ln.style.background = li % 2 === 0 ? '#f2ac28' : '#38bdf8';
+          lines.appendChild(ln);
+        }
+        document.body.appendChild(lines);
+        fig.classList.remove('hb-dash'); void fig.offsetWidth; fig.classList.add('hb-dash');
+        setTimeout(function () { lines.remove(); fig.classList.remove('hb-dash'); }, 800);
+      } else if (pwr.id === 'motion') {
+        document.body.classList.remove('hb-swish');
+        void document.body.offsetWidth;
+        document.body.classList.add('hb-swish');
+        setTimeout(function () { document.body.classList.remove('hb-swish'); }, 700);
+      } else if (pwr.id === 'keyframe') {
+        var dirs = [[-64, -64], [64, -64], [-64, 64], [64, 64]];
+        dirs.forEach(function (d) {
+          var kf = document.createElement('span');
+          kf.className = 'hb-fx-kf';
+          kf.style.left = cx + 'px'; kf.style.top = cy + 'px';
+          kf.style.setProperty('--dx', d[0] + 'px');
+          kf.style.setProperty('--dy', d[1] + 'px');
+          document.body.appendChild(kf);
+          setTimeout(function () { kf.remove(); }, 760);
+        });
+      }
+      clearTimeout(quietTimer);
+      quietTimer = setTimeout(function () { if (bub) bub.classList.add('is-quiet'); }, 2200);
+    }
+
+    fig.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var p = editorPowers[epIdx];
+      epIdx = (epIdx + 1) % editorPowers.length;
+      triggerEditorPower(p);
     });
 
     closeBtn.addEventListener('click', function (e) {
@@ -5496,6 +6746,7 @@
     triggerDownload: triggerDownload,
     pickAndCompressImage: pickAndCompressImage, pickUniversalMedia: pickUniversalMedia,
     isVideoSource: isVideoSource, saveLocalVideo: saveLocalVideo, hydrateLocalMedia: hydrateLocalMedia,
+    saveLocalPdf: saveLocalPdf, hydratePdfViewers: hydratePdfViewers, isPdfSource: isPdfSource,
     showToast: showToast,
     renderChrome: renderChrome, escapeHtml: escapeHtml, slugify: slugify,
     duplicateInArray: duplicateInArray, moveInArray: moveInArray,
