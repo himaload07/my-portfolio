@@ -257,6 +257,25 @@
       '    <div style="margin-top:8px;"><button type="button" class="pill-btn secondary small" id="upload-portrait">upload new photo</button></div>' +
       '  </div>' +
       '</div>' +
+      '<div class="admin-card" style="margin:12px 0 16px;">' +
+      '  <div class="admin-card-head"><h3>Custom CV PDF (↓ Download CV button)</h3>' +
+           (a.customCvUrl ? '<button type="button" class="pill-btn danger small" id="remove-custom-cv">× remove custom CV</button>' : '') +
+      '  </div>' +
+      '  <p style="font-size:12px;color:var(--muted);margin:0 0 10px;">' +
+           (a.customCvUrl
+             ? 'Active: <strong>' + esc(a.customCvName || a.customCvUrl) + '</strong> — clicking <em>↓ Download CV</em> on your About page will download this file directly.'
+             : 'No custom CV PDF uploaded yet. Upload your PDF below or paste a link to enable <em>↓ Download CV</em> on your About page.') +
+      '  </p>' +
+      '  <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;">' +
+      '    <input type="file" id="cv-pdf-file" accept="application/pdf,.pdf" style="display:none;" />' +
+      '    <button type="button" class="pill-btn primary small" id="upload-custom-cv">↑ upload CV PDF</button>' +
+           (a.customCvUrl ? '<a class="pill-btn secondary small" href="' + esc(a.customCvUrl) + '" target="_blank" rel="noopener">↗ preview PDF</a>' : '') +
+      '  </div>' +
+      '  <div style="display:flex;gap:8px;align-items:center;">' +
+      '    <input id="custom-cv-url-input" type="text" placeholder="Or paste PDF path / URL (e.g. portfolio-content/Himal-Oad-CV.pdf)" value="' + esc((a.customCvUrl && !/^data:/i.test(a.customCvUrl)) ? a.customCvUrl : '') + '" style="flex:1;" />' +
+      '    <button type="button" class="pill-btn secondary small" id="save-custom-cv-url">save link</button>' +
+      '  </div>' +
+      '</div>' +
       '<form id="tab-about-form" class="form-body" style="padding:0;">' +
       '  <div class="field"><label>about heading</label><input name="heading" value="' + esc(a.heading) + '" /></div>' +
       '  <div class="field"><label>bio paragraphs (separate with a blank line)</label><textarea name="paragraphs" style="min-height:150px;">' + esc((a.paragraphs || []).join('\n\n')) + '</textarea></div>' +
@@ -277,6 +296,65 @@
         renderAdmin();
       }, 900);
     };
+
+    var upCvBtn = document.getElementById('upload-custom-cv');
+    var cvFileInput = document.getElementById('cv-pdf-file');
+    if (upCvBtn && cvFileInput) {
+      upCvBtn.onclick = function () { cvFileInput.click(); };
+      cvFileInput.onchange = function (ev) {
+        var file = ev.target.files && ev.target.files[0];
+        if (!file) return;
+        if (!/pdf$/i.test(file.name) && file.type !== 'application/pdf') {
+          DS.showToast('Please select a PDF file (.pdf).');
+          return;
+        }
+        if (file.size > 1800000) {
+          DS.showToast('PDF is over 1.8 MB — upload it to portfolio-content/ on GitHub and paste the path below.');
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var latest = DS.loadData();
+          latest.about.customCvUrl = String(reader.result || '');
+          latest.about.customCvName = file.name;
+          DS.saveData(latest);
+          DS.showToast('Uploaded "' + file.name + '" — now linked to ↓ Download CV ✓');
+          renderAdmin();
+        };
+        reader.readAsDataURL(file);
+      };
+    }
+    var saveCvUrlBtn = document.getElementById('save-custom-cv-url');
+    if (saveCvUrlBtn) {
+      saveCvUrlBtn.onclick = function () {
+        var inp = document.getElementById('custom-cv-url-input');
+        var url = (inp && inp.value || '').trim();
+        var latest = DS.loadData();
+        if (!url) {
+          delete latest.about.customCvUrl;
+          delete latest.about.customCvName;
+          DS.saveData(latest);
+          DS.showToast('Cleared custom CV link.');
+        } else {
+          latest.about.customCvUrl = url;
+          latest.about.customCvName = url.split('/').pop() || 'Himal-Oad-CV.pdf';
+          DS.saveData(latest);
+          DS.showToast('Saved custom CV PDF link ✓');
+        }
+        renderAdmin();
+      };
+    }
+    var remCvBtn = document.getElementById('remove-custom-cv');
+    if (remCvBtn) {
+      remCvBtn.onclick = function () {
+        var latest = DS.loadData();
+        delete latest.about.customCvUrl;
+        delete latest.about.customCvName;
+        DS.saveData(latest);
+        DS.showToast('Removed custom CV PDF.');
+        renderAdmin();
+      };
+    }
 
     document.getElementById('add-exp-btn').onclick = function () {
       var latest = DS.loadData();
@@ -306,7 +384,7 @@
         var r = body.querySelector('[data-ex="role"][data-idx="' + i + '"]');
         var p = body.querySelector('[data-ex="place"][data-idx="' + i + '"]');
         var t = body.querySelector('[data-ex="period"][data-idx="' + i + '"]');
-        return { role: r ? r.value : ex.role, place: p ? p.value : ex.place, period: t ? t.value : ex.period };
+        return { role: r ? r.value : ex.role, place: p ? p.value : ex.place, period: t ? t.value : ex.period, note: ex.note || '' };
       });
       DS.saveData(latest);
     };

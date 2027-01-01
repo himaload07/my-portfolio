@@ -283,6 +283,37 @@
         return p;
       });
     }
+    if (data.about && Array.isArray(data.about.experience)) {
+      data.about.experience.forEach(function (ex) {
+        var pl = String((ex && ex.place) || '').toLowerCase();
+        var rl = String((ex && ex.role) || '').toLowerCase();
+        var pe = String((ex && ex.period) || '').trim().toLowerCase();
+        if (pl.indexOf('collabnify') !== -1 && (pe === 'present' || pe === 'ongoing' || pe !== 'aug 2026 — dec 2026')) {
+          ex.period = 'Aug 2026 — Dec 2026';
+          if (typeof ex.note === 'string') ex.note = ex.note.replace(/^Currently working at Collabnify\s*—\s*/i, 'Worked at Collabnify — ');
+          changed = true;
+        }
+        if ((pl.indexOf('freelance') !== -1 || rl.indexOf('freelance') !== -1) && (pe === 'ongoing' || pe === 'present')) {
+          ex.period = 'Aug 2023 — Present';
+          changed = true;
+        }
+        if ((pl.indexOf('maciej') !== -1 || pl.indexOf('march india') !== -1 || rl.indexOf('junior graphic') !== -1) && pe !== 'feb 2025 — jul 2026') {
+          ex.period = 'Feb 2025 — Jul 2026';
+          changed = true;
+        }
+      });
+    }
+    if (data.contact && Array.isArray(data.contact.socialLinks) && data.contact._socialsV108 && !data.contact._socialsV109) {
+      var hasPlat = {};
+      data.contact.socialLinks.forEach(function (s) { hasPlat[String((s && s.platform) || '').toLowerCase()] = true; });
+      if (!hasPlat.instagram) data.contact.socialLinks.splice(2, 0, { id: 'soc-5', platform: 'instagram', label: 'Instagram', url: 'https://instagram.com/' });
+      if (!hasPlat.youtube) data.contact.socialLinks.splice(3, 0, { id: 'soc-6', platform: 'youtube', label: 'YouTube', url: 'https://youtube.com/' });
+      data.contact.socialLinks.forEach(function (s) {
+        if (String((s && s.platform) || '').toLowerCase() === 'email' && s.label === 'Gmail') s.label = 'Email';
+      });
+      data.contact._socialsV109 = true;
+      changed = true;
+    }
     // Auto-heal raw pasted HTML tags (e.g. <h2 style="...">, <span style="...">) inside plain-text fields
     var htmlTagRe = /<\/?(h[1-6]|span|div|p|em|strong|b|i|u|font|mark|br|a|section|article)\b[^>]*>/i;
     function healPlain(obj, key) {
@@ -3270,16 +3301,16 @@
   }
 
   var SOCIAL_ICONS = {
-    instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><line x1="17.5" y1="6.5" x2="17.51" y2="6.5"/></svg>',
-    linkedin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a6 6 0 0 1 6 6v7h-4v-7a2 2 0 0 0-4 0v7h-4v-7a6 6 0 0 1 6-6z"/><rect x="2" y="9" width="4" height="12"/><circle cx="4" cy="4" r="2"/></svg>',
-    github: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 19c-5 1.5-5-2.5-7-3m14 6v-3.87a3.37 3.37 0 0 0-.94-2.61c3.14-.35 6.44-1.54 6.44-7A5.44 5.44 0 0 0 20 4.77 5.07 5.07 0 0 0 19.91 1S18.73.65 16 2.48a13.38 13.38 0 0 0-7 0C6.27.65 5.09 1 5.09 1A5.07 5.07 0 0 0 5 4.77a5.44 5.44 0 0 0-1.5 3.78c0 5.42 3.3 6.61 6.44 7A3.37 3.37 0 0 0 9 18.13V22"/></svg>',
-    youtube: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22.54 6.42a2.78 2.78 0 0 0-1.94-2C18.88 4 12 4 12 4s-6.88 0-8.6.46a2.78 2.78 0 0 0-1.94 2A29 29 0 0 0 1 11.75a29 29 0 0 0 .46 5.33A2.78 2.78 0 0 0 3.4 19c1.72.46 8.6.46 8.6.46s6.88 0 8.6-.46a2.78 2.78 0 0 0 1.94-2 29 29 0 0 0 .46-5.25 29 29 0 0 0-.46-5.33z"/><polygon points="9.75 15.02 15.5 11.75 9.75 8.48 9.75 15.02"/></svg>',
-    x: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
-    behance: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18V6h5a3 3 0 0 1 0 6H3zm0-6h6a3 3 0 0 1 0 6H3m11-4h7m-7 3a3.5 3.5 0 0 0 6.5 1.5A3.5 3.5 0 0 0 14 15zm0 0h7"/><line x1="15" y1="8" x2="20" y2="8"/></svg>',
-    dribbble: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M8.56 2.75c4.37 6.03 6.02 9.42 8.03 17.72m2.54-15.38c-3.72 4.35-8.94 5.66-16.88 5.85m19.5 1.9c-3.5-.93-6.63-.82-8.94 0-2.58.92-5.01 2.86-7.44 6.32"/></svg>',
-    whatsapp: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>',
-    email: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><polyline points="22,6 12,13 2,6"/></svg>',
-    website: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>'
+    instagram: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1.15" fill="#ffffff" stroke="none"/></svg>',
+    linkedin: '<svg viewBox="0 0 24 24" fill="#ffffff"><path d="M6.94 8.5H3.56V19.5H6.94V8.5ZM5.25 3.5C4.14 3.5 3.25 4.39 3.25 5.5C3.25 6.6 4.14 7.5 5.25 7.5C6.35 7.5 7.25 6.6 7.25 5.5C7.25 4.39 6.35 3.5 5.25 3.5ZM20.44 13.02C20.44 9.88 18.76 8.22 16.09 8.22C14.27 8.22 13.3 9.22 12.82 9.98V8.5H9.45C9.49 9.45 9.45 19.5 9.45 19.5H12.82V13.36C12.82 13.02 12.85 12.69 12.95 12.45C13.22 11.78 13.84 11.09 14.87 11.09C16.22 11.09 17.06 12.11 17.06 13.61V19.5H20.44V13.02Z"/></svg>',
+    github: '<svg viewBox="0 0 24 24" fill="#ffffff"><path d="M12 2C6.48 2 2 6.58 2 12.23c0 4.52 2.87 8.35 6.84 9.7.5.09.68-.22.68-.49v-1.7c-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.05 1.53 1.05.9 1.56 2.35 1.11 2.92.85.09-.66.35-1.11.64-1.37-2.22-.26-4.56-1.14-4.56-5.06 0-1.12.39-2.03 1.03-2.75-.1-.26-.45-1.3.1-2.71 0 0 .84-.28 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.7.12 2.5.34 1.91-1.33 2.75-1.05 2.75-1.05.55 1.41.2 2.45.1 2.71.64.72 1.03 1.63 1.03 2.75 0 3.93-2.34 4.8-4.57 5.05.36.32.68.94.68 1.9v2.82c0 .27.18.59.69.49A10.21 10.21 0 0 0 22 12.23C22 6.58 17.52 2 12 2Z"/></svg>',
+    youtube: '<svg viewBox="0 0 24 24"><path fill="#ffffff" d="M21.8 7.5a2.7 2.7 0 0 0-1.9-1.9C18.2 5.1 12 5.1 12 5.1s-6.2 0-7.9.5A2.7 2.7 0 0 0 2.2 7.5C1.7 9.2 1.7 12 1.7 12s0 2.8.5 4.5a2.7 2.7 0 0 0 1.9 1.9c1.7.5 7.9.5 7.9.5s6.2 0 7.9-.5a2.7 2.7 0 0 0 1.9-1.9c.5-1.7.5-4.5.5-4.5s0-2.8-.5-4.5Z"/><polygon fill="#FF0000" points="10,9.2 15.6,12 10,14.8"/></svg>',
+    x: '<svg viewBox="0 0 24 24" fill="#ffffff"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>',
+    behance: '<svg viewBox="0 0 24 24" fill="#ffffff"><text x="12" y="16.2" text-anchor="middle" font-family="Inter,Arial,sans-serif" font-size="11.5" font-weight="800" letter-spacing="-0.4">Bē</text></svg>',
+    dribbble: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8.56 3.5c4.37 5.5 6.02 8.7 8.03 16.5m2.4-14.2c-3.6 4.1-8.8 5.4-16.5 5.6m19 1.9c-3.4-.9-6.5-.8-8.8 0-2.5.9-4.9 2.7-7.2 6"/></svg>',
+    whatsapp: '<svg viewBox="0 0 24 24" fill="#ffffff"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2 22l5.25-1.38a9.86 9.86 0 0 0 4.79 1.22h.01c5.46 0 9.91-4.45 9.91-9.91 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2Zm5.78 14.08c-.24.68-1.42 1.3-1.96 1.38-.5.07-1.13.1-1.83-.12-.42-.14-.97-.32-1.66-.62-2.92-1.26-4.82-4.2-4.97-4.4-.14-.2-1.18-1.57-1.18-3 0-1.42.75-2.12 1.01-2.41.27-.29.58-.36.77-.36h.56c.18 0 .42-.07.66.5.24.58.82 2 .89 2.15.07.14.12.31.02.5-.1.2-.15.32-.29.49-.15.17-.31.38-.44.51-.15.14-.3.3-.13.59.17.29.76 1.25 1.63 2.02 1.12 1 2.06 1.31 2.35 1.46.29.14.46.12.63-.07.17-.2.72-.84.91-1.13.2-.29.39-.24.65-.14.27.1 1.69.8 1.98.94.29.15.48.22.55.34.07.12.07.7-.17 1.38Z"/></svg>',
+    email: '<svg viewBox="0 0 24 24"><path fill="#4285F4" d="M3 7.5V17.5C3 18.33 3.67 19 4.5 19H7V11.2L3 8.2V7.5Z"/><path fill="#34A853" d="M17 19H19.5C20.33 19 21 18.33 21 17.5V7.5L17 11.2V19Z"/><path fill="#FBBC05" d="M17 11.2L21 7.5V6.5C21 5.1 19.45 4.3 18.35 5.12L17 6.13V11.2Z"/><path fill="#EA4335" d="M7 11.2V6.13L12 9.88L17 6.13V11.2L12 14.95L7 11.2Z"/><path fill="#C5221F" d="M3 6.5V7.5L7 11.2V6.13L5.65 5.12C4.55 4.3 3 5.1 3 6.5Z"/></svg>',
+    website: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="3" y1="12" x2="21" y2="12"/><path d="M12 3a14 14 0 0 1 3.6 9A14 14 0 0 1 12 21a14 14 0 0 1-3.6-9A14 14 0 0 1 12 3z"/></svg>'
   };
 
   function openCtaInspector(idx) {
@@ -3438,10 +3469,13 @@
     }).join('');
 
     var socialHtml = socialList.map(function (soc, idx) {
-      var iconSvg = SOCIAL_ICONS[soc.platform] || SOCIAL_ICONS.website;
+      var plat = String(soc.platform || 'website').toLowerCase();
+      var iconSvg = SOCIAL_ICONS[plat] || SOCIAL_ICONS.website;
       var targetAttr = /^https?:/i.test(soc.url || '') ? ' target="_blank" rel="noopener"' : '';
       return '<span class="social-icon-host edit-host">' + chipBar('social', idx, true) +
-        '<a class="social-icon-link' + elAnimClass(soc) + '" href="' + escapeHtml(soc.url || '#') + '"' + targetAttr + ' title="' + escapeHtml(soc.label || soc.platform) + '" aria-label="' + escapeHtml(soc.label || soc.platform) + '">' + iconSvg + (soc.label ? '<span>' + escapeHtml(soc.label) + '</span>' : '') + '</a></span>';
+        '<a class="social-icon-link soc-3d-pill' + elAnimClass(soc) + '" data-plat="' + escapeHtml(plat) + '" href="' + escapeHtml(soc.url || '#') + '"' + targetAttr + ' title="' + escapeHtml(soc.label || soc.platform) + '" aria-label="' + escapeHtml(soc.label || soc.platform) + '">' +
+        '<span class="soc-3d-badge plat-' + escapeHtml(plat) + '">' + iconSvg + '</span>' +
+        (soc.label ? '<span class="soc-screen-lbl">' + escapeHtml(soc.label) + '</span>' : '') + '</a></span>';
     }).join('');
 
     var formHtml = includeForm
@@ -5172,6 +5206,64 @@
     });
   }
 
+  function downloadAboutAsCv(d) {
+    var s = (d && d.site) || {};
+    var a = (d && d.about) || {};
+    var brand = stripHtmlToText(s.brand || 'HIMAL OAD');
+    var role = stripHtmlToText(s.subRole || s.role || 'Video Editor & Graphic Designer');
+    var email = s.email || '';
+    var loc = s.location || '';
+    var expHtml = (a.experience || []).map(function (ex) {
+      return '<div class="cv-item"><div class="cv-row"><strong>' + escapeHtml(ex.role || '') + '</strong><span>' + escapeHtml(ex.period || '') + '</span></div><div class="cv-place">' + escapeHtml(ex.place || '') + '</div>' + (ex.note ? '<p>' + escapeHtml(ex.note) + '</p>' : '') + '</div>';
+    }).join('');
+    var eduHtml = (a.education || []).map(function (ed) {
+      return '<div class="cv-item"><div class="cv-row"><strong>' + escapeHtml(ed.role || '') + '</strong><span>' + escapeHtml(ed.period || '') + '</span></div><div class="cv-place">' + escapeHtml(ed.place || '') + '</div>' + (ed.note ? '<p>' + escapeHtml(ed.note) + '</p>' : '') + '</div>';
+    }).join('');
+    var parasHtml = (a.paragraphs || []).map(function (p) { return '<p>' + escapeHtml(p) + '</p>'; }).join('');
+    var skillsHtml = (a.skills || []).map(function (sk) { return '<span class="cv-chip">' + escapeHtml(sk) + '</span>'; }).join('');
+    var langsHtml = ['Hindi', 'English', 'Marathi', 'Gujarati'].map(function (l) { return '<span class="cv-chip">' + l + '</span>'; }).join('');
+    var photoTag = a.photo ? '<img class="cv-photo" src="' + escapeHtml(a.photo) + '" alt="' + escapeHtml(brand) + '" />' : '';
+    var cvDoc = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + escapeHtml(brand) + ' — CV</title>' +
+      '<style>' +
+      '*{box-sizing:border-box}body{margin:0;background:#eef1f5;font-family:Inter,-apple-system,Segoe UI,Roboto,sans-serif;color:#0f2138;padding:24px}' +
+      '.cv-sheet{max-width:794px;margin:0 auto;background:#fff;border-radius:14px;overflow:hidden;box-shadow:0 18px 44px rgba(15,33,56,.12)}' +
+      '.cv-head{display:flex;align-items:center;justify-content:space-between;gap:20px;background:#0f2138;color:#fff;padding:28px 34px;border-bottom:5px solid #f2ac28}' +
+      '.cv-head h1{margin:0 0 4px;font-size:28px;letter-spacing:-.02em}.cv-role{color:#f2ac28;font-weight:700;font-size:13px;letter-spacing:.08em;text-transform:uppercase}' +
+      '.cv-meta{margin-top:10px;font-size:12.5px;color:#dbeafe;display:flex;flex-wrap:wrap;gap:14px}' +
+      '.cv-photo{width:84px;height:84px;border-radius:50%;object-fit:cover;border:3px solid #f2ac28;flex-shrink:0}' +
+      '.cv-body{padding:26px 34px 32px}.cv-sec{margin-bottom:20px}' +
+      '.cv-sec h2{margin:0 0 10px;font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:#0f2138;border-bottom:2px solid #f2ac28;padding-bottom:4px;display:inline-block}' +
+      '.cv-sec p{margin:0 0 8px;font-size:13px;line-height:1.58;color:#334155}' +
+      '.cv-item{margin-bottom:12px}.cv-row{display:flex;justify-content:space-between;gap:12px;font-size:13.5px}.cv-row span{color:#b45309;font-weight:700;font-size:12px;white-space:nowrap}' +
+      '.cv-place{font-size:12.5px;color:#516072;font-weight:600;margin:2px 0 4px}' +
+      '.cv-chips{display:flex;flex-wrap:wrap;gap:6px}.cv-chip{padding:4px 10px;border-radius:999px;background:#f6f5f1;border:1px solid rgba(15,33,56,.14);font-size:11.5px;font-weight:600;color:#0f2138}' +
+      '.cv-toolbar{max-width:794px;margin:0 auto 12px;display:flex;justify-content:flex-end;gap:8px}' +
+      '.cv-btn{padding:8px 16px;border-radius:999px;border:0;background:#0f2138;color:#fff;font-weight:700;font-size:13px;cursor:pointer}' +
+      '.cv-btn.amber{background:#f2ac28;color:#0f2138}' +
+      '@media print{body{background:#fff;padding:0}.cv-toolbar{display:none}.cv-sheet{box-shadow:none;border-radius:0}}' +
+      '</style></head><body>' +
+      '<div class="cv-toolbar"><button class="cv-btn amber" onclick="window.print()">↓ Save as PDF / Print</button></div>' +
+      '<article class="cv-sheet">' +
+      '<header class="cv-head"><div><h1>' + escapeHtml(brand) + '</h1><div class="cv-role">' + escapeHtml(role) + '</div><div class="cv-meta">' + (email ? '<span>✉ ' + escapeHtml(email) + '</span>' : '') + (loc ? '<span>📍 ' + escapeHtml(loc) + '</span>' : '') + '</div></div>' + photoTag + '</header>' +
+      '<div class="cv-body">' +
+      (parasHtml ? '<section class="cv-sec"><h2>Profile</h2>' + parasHtml + '</section>' : '') +
+      (expHtml ? '<section class="cv-sec"><h2>Work Experience</h2>' + expHtml + '</section>' : '') +
+      (eduHtml ? '<section class="cv-sec"><h2>Education &amp; Certifications</h2>' + eduHtml + '</section>' : '') +
+      (skillsHtml ? '<section class="cv-sec"><h2>Skills &amp; Tools</h2><div class="cv-chips">' + skillsHtml + '</div></section>' : '') +
+      '<section class="cv-sec"><h2>Languages</h2><div class="cv-chips">' + langsHtml + '</div></section>' +
+      '</div></article></body></html>';
+    var w = window.open('', '_blank', 'width=900,height=780');
+    if (w && w.document) {
+      w.document.open(); w.document.write(cvDoc); w.document.close();
+      w.focus();
+      setTimeout(function () { try { w.print(); } catch (e) {} }, 450);
+      showToast('CV ready — choose "Save as PDF" ✓');
+    } else {
+      triggerDownload(cvDoc, (brand.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'portfolio') + '-cv.html', 'text/html');
+      showToast('CV downloaded as HTML (open & print to PDF) ✓');
+    }
+  }
+
   function renderAbout(data) {
     var root = document.getElementById('page-root'), a = data.about;
     var paragraphs = (a.paragraphs || []).map(function (p, i) { return '<div class="edit-host">' + chipBar('para', i, false) + '<p data-edit="about.paragraphs.' + i + '">' + escapeHtml(p) + '</p></div>'; }).join('');
@@ -5335,29 +5427,16 @@
       '</div>';
     }).join('');
 
-    var socialList = (data.contact && Array.isArray(data.contact.socialLinks)) ? data.contact.socialLinks : [];
-    var aboutSocialsHtml = socialList.map(function (soc, idx) {
-      var iconSvg = SOCIAL_ICONS[soc.platform] || SOCIAL_ICONS.website;
-      var targetAttr = /^https?:/i.test(soc.url || '') ? ' target="_blank" rel="noopener"' : '';
-      return '<span class="social-icon-host edit-host">' + chipBar('social', idx, true) +
-        '<a class="social-icon-link' + elAnimClass(soc) + '" href="' + escapeHtml(soc.url || '#') + '"' + targetAttr + ' title="' + escapeHtml(soc.label || soc.platform) + '">' + iconSvg + (soc.label ? '<span>' + escapeHtml(soc.label) + '</span>' : '') + '</a></span>';
-    }).join('');
-
     root.innerHTML =
       '<section style="position:relative;overflow:hidden;">' + buildBgWorksMotion(data, 'about') +
       '<div class="container" style="padding-bottom:48px;position:relative;z-index:2;">' +
-      '  <div class="page-header"><span class="speech-pill eyebrow" data-edit="about.badge">' + escapeHtml(a.badge || 'about me') + '</span><h1 data-edit="about.pageTitle">' + escapeHtml(a.pageTitle || 'a little bit about me') + '</h1></div>' +
+      '  <div class="page-header about-head-with-cv"><div class="about-cv-corner"><button type="button" class="pill-btn primary small" id="about-download-cv">↓ Download CV</button></div><span class="speech-pill eyebrow" data-edit="about.badge">' + escapeHtml(a.badge || 'about me') + '</span><h1 data-edit="about.pageTitle">' + escapeHtml(a.pageTitle || 'a little bit about me') + '</h1></div>' +
       '  <div class="about-grid" style="margin-bottom:68px;">' +
       '    <div class="mac-window portrait-card">' + windowBar(a.photoFilename || 'himal-oad.jpg') + '<div class="mac-window-body editable-img-wrap"><img src="' + escapeHtml(a.photo) + '" alt="portrait" data-edit-img="about.photo" /></div></div>' +
       '    <div class="about-copy">' +
       '      <h2 data-edit="about.heading">' + escapeHtml(a.heading) + '</h2>' +
              paragraphs +
       '      <div class="edit-add-row" style="margin:8px 0 14px;padding:8px;"><button type="button" class="add-pill" data-quick="add-para">+ paragraph</button></div>' +
-      '      <div class="about-social-panel">' +
-      '        <small>connect &amp; social profiles</small>' +
-      '        <div class="social-icons-row">' + aboutSocialsHtml + '</div>' +
-      '        <div class="edit-add-row" style="margin-top:10px;padding:8px;"><button type="button" class="add-pill" data-quick="add-social">+ add social profile</button></div>' +
-      '      </div>' +
       '    </div>' +
       '  </div>' +
       '  <section class="about-open-section">' +
@@ -5395,6 +5474,24 @@
       '    <div class="lang-4-row">' + langHtml + '</div>' +
       '  </section>' +
       '</div></section>' + customBlocksSectionHtml(data) + contactCtaHtml(data, false);
+    var dlCvBtn = document.getElementById('about-download-cv');
+    if (dlCvBtn) dlCvBtn.addEventListener('click', function () {
+      if (a.customCvUrl) {
+        var link = document.createElement('a');
+        link.href = a.customCvUrl;
+        link.download = a.customCvName || 'Himal-Oad-CV.pdf';
+        if (/^https?:/i.test(a.customCvUrl) && a.customCvUrl.indexOf(window.location.origin) !== 0) {
+          link.target = '_blank';
+          link.rel = 'noopener';
+        }
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        showToast('Downloading ' + (a.customCvName || 'CV PDF') + ' ✓');
+        return;
+      }
+      showToast('No CV PDF uploaded yet — upload yours in Master Studio → About Me.');
+    });
     root.querySelectorAll('[data-about-tab]').forEach(function (tab) {
       tab.addEventListener('click', function () {
         var which = tab.getAttribute('data-about-tab');
@@ -6570,12 +6667,70 @@
     ];
     var epIdx = 0;
 
+    function playPowerSfx(id) {
+      try {
+        var AudioCtor = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtor) return;
+        window.__hbAudioCtx = window.__hbAudioCtx || new AudioCtor();
+        var ctx = window.__hbAudioCtx;
+        if (ctx.state === 'suspended') ctx.resume().catch(function () {});
+        var now = ctx.currentTime;
+
+        if (id === 'cut') {
+          // Crisp scissor / razor snick (short highpass noise burst + metallic ping)
+          var len = Math.floor(ctx.sampleRate * 0.14);
+          var buf = ctx.createBuffer(1, len, ctx.sampleRate);
+          var ch = buf.getChannelData(0);
+          for (var i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
+          var src = ctx.createBufferSource(); src.buffer = buf;
+          var hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 1800;
+          var gn = ctx.createGain(); gn.gain.setValueAtTime(0.32, now); gn.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+          src.connect(hp); hp.connect(gn); gn.connect(ctx.destination); src.start(now);
+
+          var osc = ctx.createOscillator(); osc.type = 'triangle';
+          osc.frequency.setValueAtTime(2200, now); osc.frequency.exponentialRampToValueAtTime(420, now + 0.11);
+          var og = ctx.createGain(); og.gain.setValueAtTime(0.16, now); og.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+          osc.connect(og); og.connect(ctx.destination); osc.start(now); osc.stop(now + 0.12);
+        } else if (id === 'speed') {
+          // Energetic speed-ramp sweep whoosh
+          var o2 = ctx.createOscillator(); o2.type = 'sawtooth';
+          o2.frequency.setValueAtTime(160, now);
+          o2.frequency.exponentialRampToValueAtTime(880, now + 0.22);
+          o2.frequency.exponentialRampToValueAtTime(180, now + 0.5);
+          var lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1400;
+          var g2 = ctx.createGain(); g2.gain.setValueAtTime(0.001, now); g2.gain.linearRampToValueAtTime(0.14, now + 0.12); g2.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+          o2.connect(lp); lp.connect(g2); g2.connect(ctx.destination); o2.start(now); o2.stop(now + 0.52);
+        } else if (id === 'motion') {
+          // Smooth camera whip-pan swish (bandpass noise sweep)
+          var len3 = Math.floor(ctx.sampleRate * 0.42);
+          var buf3 = ctx.createBuffer(1, len3, ctx.sampleRate);
+          var ch3 = buf3.getChannelData(0);
+          for (var j = 0; j < len3; j++) ch3[j] = (Math.random() * 2 - 1);
+          var src3 = ctx.createBufferSource(); src3.buffer = buf3;
+          var bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 2.2;
+          bp.frequency.setValueAtTime(320, now);
+          bp.frequency.exponentialRampToValueAtTime(2400, now + 0.18);
+          bp.frequency.exponentialRampToValueAtTime(280, now + 0.42);
+          var g3 = ctx.createGain(); g3.gain.setValueAtTime(0.001, now); g3.gain.linearRampToValueAtTime(0.26, now + 0.15); g3.gain.exponentialRampToValueAtTime(0.001, now + 0.42);
+          src3.connect(bp); bp.connect(g3); g3.connect(ctx.destination); src3.start(now);
+        } else if (id === 'keyframe') {
+          // Bright dual-tone UI keyframe snap chime
+          [880, 1320].forEach(function (freq, k) {
+            var ok = ctx.createOscillator(); ok.type = 'sine';
+            ok.frequency.setValueAtTime(freq, now + k * 0.065);
+            var gk = ctx.createGain(); gk.gain.setValueAtTime(0.15, now + k * 0.065);
+            gk.gain.exponentialRampToValueAtTime(0.001, now + k * 0.065 + 0.22);
+            ok.connect(gk); gk.connect(ctx.destination); ok.start(now + k * 0.065); ok.stop(now + k * 0.065 + 0.24);
+          });
+        }
+      } catch (e) {}
+    }
+
     function triggerEditorPower(pwr) {
       isHere = true;
+      playPowerSfx(pwr.id);
       var bub = wrap.querySelector('#hb-bubble');
-      if (titleEl) titleEl.textContent = pwr.title;
-      if (subEl) subEl.textContent = pwr.sub;
-      if (bub) bub.classList.remove('is-quiet');
+      if (bub) bub.classList.add('is-quiet');
 
       var rect = fig.getBoundingClientRect();
       var cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
@@ -6624,9 +6779,10 @@
 
     fig.addEventListener('click', function (e) {
       e.stopPropagation();
-      var p = editorPowers[epIdx];
-      epIdx = (epIdx + 1) % editorPowers.length;
-      triggerEditorPower(p);
+      var nextIdx = Math.floor(Math.random() * editorPowers.length);
+      if (editorPowers.length > 1 && nextIdx === epIdx) nextIdx = (nextIdx + 1) % editorPowers.length;
+      epIdx = nextIdx;
+      triggerEditorPower(editorPowers[epIdx]);
     });
 
     closeBtn.addEventListener('click', function (e) {
